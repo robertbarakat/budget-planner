@@ -6,7 +6,8 @@ describe('rotte', () => {
   it.each([
     ['/', 'Home'],
     ['/transactions/new', 'Nuovo movimento'],
-    ['/cash-flow', 'Flusso di cassa'],
+    ['/cash-flow', 'Analisi'],
+    ['/cash-flow/statistics', 'Analisi'],
     ['/budget', 'Budget'],
   ])('%s mostra il titolo "%s"', async (path, title) => {
     renderApp(path)

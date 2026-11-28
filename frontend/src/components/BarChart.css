@@ -1,0 +1,36 @@
+.bar-chart {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.bar-chart canvas {
+  flex: 1;
+  min-height: 0;
+}
+
+.bar-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  order: -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.bar-chart__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.bar-chart__swatch {
+  width: var(--space-5);
+  height: var(--space-5);
+  border-radius: var(--radius-sm);
+}

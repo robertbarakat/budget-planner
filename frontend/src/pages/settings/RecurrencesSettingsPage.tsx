@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { AlertDialog } from 'radix-ui'
 import type { Recurrence } from 'budget-planner-shared'
 import { useAccounts } from '../../api/accounts.queries.ts'
@@ -18,7 +17,6 @@ import RecurrenceFormDialog from '../../components/RecurrenceFormDialog.tsx'
 import { useSnackbar } from '../../components/Snackbar.tsx'
 import { formatDate, todayIso } from '../../lib/dates.ts'
 import { emptyRecurrenceForm, frequencyLabel, type RecurrenceFormState } from '../../lib/recurrence-form.ts'
-import { paths } from '../../paths.ts'
 import './RecurrencesSettingsPage.css'
 import './settings.css'
 
@@ -81,9 +79,6 @@ export default function RecurrencesSettingsPage() {
 
   return (
     <main className="settings">
-      <Link to={paths.settings} className="settings__back">
-        ← Impostazioni
-      </Link>
       <h1>Ricorrenze</h1>
       {queries.some((q) => q.isPending) ? (
         <p role="status" className="settings__status">Caricamento…</p>

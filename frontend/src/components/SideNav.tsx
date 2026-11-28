@@ -4,7 +4,7 @@ import { paths } from '../paths.ts'
 import { MenuIcon } from './icons.tsx'
 import { navIcons } from './nav-icons.tsx'
 import SignOutButton from './SignOutButton.tsx'
-import { navItems } from './nav-items.ts'
+import { navGroups } from './nav-items.ts'
 import './SideNav.css'
 
 const STORAGE_KEY = 'side-nav-collapsed'
@@ -45,17 +45,22 @@ export default function SideNav() {
       >
         <MenuIcon />
       </button>
-      <nav aria-label="Navigazione principale">
-        <ul className="side-nav__list">
-          {navItems.map((item) => (
-            <li key={item.to}>
-              <NavLink to={item.to} end={item.end} className="side-nav__item" title={item.label}>
-                {navIcons[item.to]}
-                <span className="side-nav__label">{item.label}</span>
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+      <nav aria-label="Navigazione principale" className="side-nav__groups">
+        {navGroups.map((group, index) => (
+          <div key={group.label ?? index} className="side-nav__group">
+            {group.label && <p className="side-nav__group-label">{group.label}</p>}
+            <ul className="side-nav__list">
+              {group.items.map((item) => (
+                <li key={item.to}>
+                  <NavLink to={item.to} end={item.end} className="side-nav__item" title={item.label}>
+                    {navIcons[item.to]}
+                    <span className="side-nav__label">{item.label}</span>
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
       <Link to={paths.newTransaction} className="button button--primary side-nav__new" title="Nuovo movimento">
         {collapsed ? '+' : 'Nuovo movimento'}

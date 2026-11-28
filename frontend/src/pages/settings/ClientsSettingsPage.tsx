@@ -1,5 +1,4 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import { useBudgetItems, useMacroAreas } from '../../api/classification.queries.ts'
 import { useCreateRevenueForecast, useDeleteRevenueForecast, useRevenueForecasts } from '../../api/revenue.queries.ts'
 import Amount from '../../components/Amount.tsx'
@@ -8,7 +7,6 @@ import Field from '../../components/Field.tsx'
 import { useSnackbar } from '../../components/Snackbar.tsx'
 import { monthOptions } from '../../lib/months.ts'
 import { parseNumber, proposeCollection } from '../../lib/revenue-forecast.ts'
-import { paths } from '../../paths.ts'
 import './ClientsSettingsPage.css'
 import './settings.css'
 
@@ -82,9 +80,6 @@ export default function ClientsSettingsPage() {
 
   return (
     <main className="settings clients-settings">
-      <Link to={paths.settings} className="settings__back">
-        ← Impostazioni
-      </Link>
       <h1>Clienti</h1>
       <p className="settings__status">
         I clienti sono le voci di «Ricavi professionali». Ogni riga è n giorni × tariffa: finisce come previsione nel mese di incasso.

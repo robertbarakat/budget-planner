@@ -19,10 +19,10 @@ describe('MobileNav', () => {
     const nav = mobileNav().getByRole('navigation', { name: 'Navigazione principale' })
     expect(nav).toHaveTextContent('Home')
     expect(nav).toHaveTextContent('Movimenti')
-    expect(nav).toHaveTextContent('Flusso di cassa')
     expect(nav).toHaveTextContent('Budget')
-    expect(nav).not.toHaveTextContent('Previsto/Reale')
-    expect(nav).toHaveTextContent('Impostazioni')
+    expect(nav).toHaveTextContent('Analisi')
+    expect(nav).toHaveTextContent('Tasse')
+    expect(nav).not.toHaveTextContent('Impostazioni')
     expect(mobileNav().getByRole('link', { name: 'Nuovo movimento' })).toHaveAttribute(
       'href',
       '/transactions/new',
@@ -32,9 +32,9 @@ describe('MobileNav', () => {
   it('la voce attiva ha aria-current e segue la rotta', async () => {
     await renderAt('/')
     expect(mobileNav().getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
-    await userEvent.click(mobileNav().getByRole('link', { name: 'Flusso di cassa' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Flusso di cassa' })).toBeInTheDocument()
-    expect(mobileNav().getByRole('link', { name: 'Flusso di cassa' })).toHaveAttribute(
+    await userEvent.click(mobileNav().getByRole('link', { name: 'Analisi' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Analisi' })).toBeInTheDocument()
+    expect(mobileNav().getByRole('link', { name: 'Analisi' })).toHaveAttribute(
       'aria-current',
       'page',
     )
@@ -52,5 +52,16 @@ describe('MobileNav nella schermata Nuovo movimento', () => {
   it('nasconde il pulsante "nuovo movimento" per non coprire il salvataggio', async () => {
     await renderAt('/transactions/new')
     expect(mobileNav().queryByRole('link', { name: 'Nuovo movimento' })).not.toBeInTheDocument()
+  })
+})
+
+describe('MobileMenu', () => {
+  it('in alto a destra apre Conti, Clienti, Voci e categorie, Ricorrenze ed Esci', async () => {
+    await renderAt('/')
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    for (const name of ['Conti', 'Clienti', 'Voci e categorie', 'Ricorrenze']) {
+      expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument()
+    }
+    expect(screen.getByRole('menuitem', { name: 'Esci' })).toBeInTheDocument()
   })
 })

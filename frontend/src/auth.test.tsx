@@ -65,7 +65,7 @@ describe('login', () => {
 describe('uscita', () => {
   it('dopo "Esci" le rotte sono di nuovo protette', async () => {
     const { router } = renderApp('/cash-flow', { signedIn: true })
-    await screen.findByRole('heading', { level: 1, name: 'Flusso di cassa' })
+    await screen.findByRole('heading', { level: 1, name: 'Analisi' })
     await userEvent.click(screen.getAllByRole('button', { name: 'Esci' })[0]!)
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
     expect(screen.getByRole('heading', { level: 1, name: 'Accedi' })).toBeInTheDocument()

@@ -112,3 +112,5 @@ export type {
   OpeningBalancesFromCurrent,
   OpeningBalancesFromCurrentInput,
 } from './opening-balances-from-current.ts'
+export { breakdownByArea, filterStatTransactions, monthlyTotals, totalsOf } from './statistics.ts'
+export type { BreakdownArea, StatContext, StatFilters, StatTotals, StatTransaction } from './statistics.ts'

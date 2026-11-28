@@ -7,6 +7,7 @@ export const paths = {
   editTransaction: (id: number | string) => `/transactions/${id}/edit`,
   cashFlow: '/cash-flow',
   budget: '/budget',
+  statistics: '/cash-flow/statistics',
   tax: '/tax',
   taxF24: '/tax/f24',
   taxInstallments: '/tax/installments',

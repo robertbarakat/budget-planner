@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
 import { useCategories } from '../api/classification.queries.ts'
+import SummaryCard from '../components/SummaryCard.tsx'
+import AnalysisNav from '../components/AnalysisNav.tsx'
 import Amount from '../components/Amount.tsx'
 import PeriodShares from '../components/PeriodShares.tsx'
 import CashFlowMonthRow, { type ItemInfo } from '../components/CashFlowMonthRow.tsx'
@@ -51,7 +53,8 @@ export default function CashFlowPage() {
 
   return (
     <main className="cash-flow-page">
-      <h1>Flusso di cassa</h1>
+      <h1>Analisi</h1>
+      <AnalysisNav />
       <PeriodSelector period={period} onChange={setPeriod} monthMode="none" />
       {isError ? (
         <p role="alert" className="cash-flow-page__note">
@@ -64,14 +67,14 @@ export default function CashFlowPage() {
       ) : (
         <>
           <div className="cash-flow-page__balances">
-            <p className="cash-flow-page__opening">
-              Saldo iniziale <Amount value={view.flow.openingBalance} />
-            </p>
-            <p className="cash-flow-page__opening">
-              {view.flow.months.every((m) => m.isClosed) ? 'Saldo finale' : 'Saldo finale previsto'}{' '}
+            <SummaryCard label="Saldo iniziale">
+              <Amount value={view.flow.openingBalance} />
+            </SummaryCard>
+            <SummaryCard label={view.flow.months.every((m) => m.isClosed) ? 'Saldo finale' : 'Saldo finale previsto'}>
               <Amount value={view.flow.closingBalance} />
-            </p>
+            </SummaryCard>
           </div>
+          <PeriodShares rows={view.flow.months.flatMap((m) => shareRows(m.details))} />
           <section aria-label={`Flusso di cassa ${year}`}>
             <ul className="cash-flow-page__months">
               {view.flow.months.map((month) => (
@@ -85,7 +88,6 @@ export default function CashFlowPage() {
               ))}
             </ul>
           </section>
-          <PeriodShares rows={view.flow.months.flatMap((m) => shareRows(m.details))} periodLabel={String(year)} />
         </>
       )}
     </main>

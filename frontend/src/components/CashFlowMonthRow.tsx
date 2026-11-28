@@ -91,7 +91,7 @@ export default function CashFlowMonthRow({ year, data, transactionCount, itemInf
         <MonthCloseDialog year={year} month={data.month} closed={data.isClosed} transactionCount={transactionCount} />
       </div>
       <div id={panelId} className="cash-month__detail" hidden={!expanded}>
-        {data.details.length > 0 && <PeriodShares rows={shareRows(data.details)} periodLabel={label} />}
+        {data.details.length > 0 && <PeriodShares rows={shareRows(data.details)} />}
         {data.details.length === 0 ? (
           <p className="cash-month__empty">Nessuna voce con importi in questo mese.</p>
         ) : (

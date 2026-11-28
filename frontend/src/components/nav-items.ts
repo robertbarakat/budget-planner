@@ -1,12 +1,31 @@
 import { paths } from '../paths.ts'
 
-// Voci di navigazione condivise da barra inferiore (mobile) e barra laterale (web).
-// `desktopOnly`: la voce sta solo nella barra laterale (la matrice è una vista web).
-export const navItems: readonly { to: string; label: string; end: boolean; desktopOnly?: boolean }[] = [
-  { to: paths.home, label: 'Home', end: true },
-  { to: paths.transactions, label: 'Movimenti', end: false },
-  { to: paths.cashFlow, label: 'Flusso di cassa', end: false },
-  { to: paths.budget, label: 'Budget', end: false },
-  { to: paths.tax, label: 'Tasse e contributi', end: false, desktopOnly: true },
-  { to: paths.settings, label: 'Impostazioni', end: false },
+export interface NavItem {
+  to: string
+  label: string
+  end: boolean
+}
+
+const home: NavItem = { to: paths.home, label: 'Home', end: true }
+const transactions: NavItem = { to: paths.transactions, label: 'Movimenti', end: false }
+const budget: NavItem = { to: paths.budget, label: 'Budget', end: false }
+// "Analisi" raccoglie il flusso di cassa e le statistiche (due schede nella stessa sezione).
+const analysis: NavItem = { to: paths.cashFlow, label: 'Analisi', end: false }
+const tax: NavItem = { to: paths.tax, label: 'Tasse', end: false }
+const accounts: NavItem = { to: paths.settingsAccounts, label: 'Conti', end: false }
+const structure: NavItem = { to: paths.settingsStructure, label: 'Voci e categorie', end: false }
+const recurrences: NavItem = { to: paths.settingsRecurrences, label: 'Ricorrenze', end: false }
+const clients: NavItem = { to: paths.settingsClients, label: 'Clienti', end: false }
+
+/** Gestione: conti, voci, ricorrenze e clienti; sulla barra laterale web e nel menu del telefono. */
+export const manageItems: readonly NavItem[] = [accounts, clients, structure, recurrences]
+
+/** Barra laterale (web): voci raggruppate per scopo. */
+export const navGroups: readonly { label?: string; items: readonly NavItem[] }[] = [
+  { items: [home, transactions, budget, analysis] },
+  { label: 'Fisco', items: [{ ...tax, label: 'Tasse e contributi' }] },
+  { label: 'Gestione', items: manageItems },
 ]
+
+/** Barra inferiore (telefono): le cinque cose che si usano di più. */
+export const mobileNavItems: readonly NavItem[] = [home, transactions, budget, analysis, tax]

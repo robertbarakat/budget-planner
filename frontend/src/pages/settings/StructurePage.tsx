@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import {
   useBudgetItems,
   useCategories,
@@ -14,7 +13,6 @@ import {
   useUpdateCategory,
   useUpdateMacroArea,
 } from '../../api/classification.queries.ts'
-import { paths } from '../../paths.ts'
 import './settings.css'
 import './StructurePage.css'
 import SectionTitle from '../../components/SectionTitle.tsx'
@@ -155,9 +153,6 @@ export default function StructurePage() {
 
   return (
     <main className="settings structure">
-      <Link to={paths.settings} className="settings__back">
-        ← Impostazioni
-      </Link>
       <h1>Voci e categorie</h1>
       <div className="structure__tabs" role="group" aria-label="Tipo">
         {KINDS.map((k) => (

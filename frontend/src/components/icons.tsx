@@ -116,3 +116,53 @@ export function MenuIcon() {
     </Icon>
   )
 }
+
+export function AccountsIcon() {
+  return (
+    <Icon>
+      <path d="M3 10l9-6 9 6" />
+      <path d="M5 10v8M10 10v8M14 10v8M19 10v8" />
+      <path d="M3 20h18" />
+    </Icon>
+  )
+}
+
+export function CategoriesIcon() {
+  return (
+    <Icon>
+      <path d="M3 12V4h8l10 10-8 8z" />
+      <circle cx="7.5" cy="8.5" r="1.2" />
+    </Icon>
+  )
+}
+
+export function RecurrencesIcon() {
+  return (
+    <Icon>
+      <path d="M4 12a8 8 0 0 1 14-5.3L20 9" />
+      <path d="M20 4v5h-5" />
+      <path d="M20 12a8 8 0 0 1-14 5.3L4 15" />
+      <path d="M4 20v-5h5" />
+    </Icon>
+  )
+}
+
+export function KebabIcon() {
+  return (
+    <Icon>
+      <circle cx="12" cy="5" r="1.4" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" />
+      <circle cx="12" cy="19" r="1.4" fill="currentColor" />
+    </Icon>
+  )
+}
+
+export function ClientsIcon() {
+  return (
+    <Icon>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" />
+      <path d="M16 5a3.2 3.2 0 0 1 0 6M18.5 14.8c1.5.8 2.5 2.4 2.5 5.2" />
+    </Icon>
+  )
+}

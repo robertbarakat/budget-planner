@@ -146,10 +146,11 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
   gap: var(--space-8);
-  align-items: start;
+  align-items: stretch;
 }
 
 .structure__group-actions {
+  margin-top: auto;
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-border-subtle);
 }

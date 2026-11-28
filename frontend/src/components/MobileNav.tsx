@@ -2,7 +2,7 @@ import ActionBar from './ActionBar.tsx'
 import { Link, NavLink, useLocation } from 'react-router'
 import { paths } from '../paths.ts'
 import { navIcons } from './nav-icons.tsx'
-import { navItems } from './nav-items.ts'
+import { mobileNavItems } from './nav-items.ts'
 import './MobileNav.css'
 
 // Barra inferiore: pollice destro sul pulsante "nuovo movimento", sempre raggiungibile.
@@ -24,9 +24,7 @@ export default function MobileNav() {
       <div id="action-bar-slot" />
       <nav aria-label="Navigazione principale" className="mobile-nav__bar">
         <ul className="mobile-nav__list">
-          {navItems
-            .filter((item) => !item.desktopOnly)
-            .map((item) => (
+          {mobileNavItems.map((item) => (
             <li key={item.to} className="mobile-nav__cell">
               <NavLink to={item.to} end={item.end} className="mobile-nav__item">
                 {navIcons[item.to]}

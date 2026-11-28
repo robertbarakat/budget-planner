@@ -1,6 +1,8 @@
 import { useBudgetItems, useMacroAreas } from '../api/classification.queries.ts'
 import { formatAbsoluteAmount } from '../lib/format-amount.ts'
+import Amount from './Amount.tsx'
 import { buildShares, type ShareRow } from '../lib/shares.ts'
+import './SummaryCard.css'
 import './PeriodShares.css'
 
 const percentFormat = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -20,13 +22,7 @@ function Row({ row, level }: { row: ShareRow; level: 'area' | 'item' }) {
 }
 
 /** Ripartizione: quanto pesa ogni gruppo e ogni voce sulle uscite e sulle entrate del periodo. */
-export default function PeriodShares({
-  rows,
-  periodLabel,
-}: {
-  rows: readonly { type: 'expense' | 'income'; budgetItemId: number | null; amountCents: number }[]
-  periodLabel: string
-}) {
+export default function PeriodShares({ rows }: { rows: readonly { type: 'expense' | 'income'; budgetItemId: number | null; amountCents: number }[] }) {
   const areas = useMacroAreas()
   const items = useBudgetItems()
   if (!areas.data || !items.data) return null
@@ -34,8 +30,8 @@ export default function PeriodShares({
   const itemInput = items.data.map((i) => ({ id: i.id, name: i.name, macroAreaId: i.macro_area_id }))
   const areaInput = areas.data.map((a) => ({ id: a.id, name: a.name }))
   const kinds = [
-    { kind: 'expense' as const, title: 'Ripartizione delle uscite' },
-    { kind: 'income' as const, title: 'Ripartizione delle entrate' },
+    { kind: 'expense' as const, title: 'Ripartizione uscite' },
+    { kind: 'income' as const, title: 'Ripartizione entrate' },
   ]
   return (
     <div className="shares">
@@ -44,11 +40,10 @@ export default function PeriodShares({
         if (result.totalCents === 0) return null
         return (
           <details key={kind} className="shares__card">
-            <summary>
-              <span className="shares__title">{title}</span>
-              <span className="shares__total num">
-                {formatAbsoluteAmount(result.totalCents / 100)} <span className="shares__period">{periodLabel}</span>
-              </span>
+            <summary className="summary-card shares__summary">
+              {title}
+              <Amount value={(kind === 'expense' ? -result.totalCents : result.totalCents) / 100} />
+              <span className="shares__chevron" aria-hidden="true" />
             </summary>
             <ul className="shares__list">
               {result.areas.map((area) => (

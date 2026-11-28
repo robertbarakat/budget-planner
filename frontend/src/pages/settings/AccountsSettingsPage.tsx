@@ -1,4 +1,3 @@
-import { Link } from 'react-router'
 import {
   useAccountIdsInUse,
   useAccounts,
@@ -11,7 +10,6 @@ import {
 import EditableList from '../../components/EditableList.tsx'
 import CurrentBalances from '../../components/CurrentBalances.tsx'
 import OpeningBalances from './OpeningBalances.tsx'
-import { paths } from '../../paths.ts'
 import './settings.css'
 
 export default function AccountsSettingsPage() {
@@ -35,9 +33,6 @@ export default function AccountsSettingsPage() {
 
   return (
     <main className="settings">
-      <Link to={paths.settings} className="settings__back">
-        ← Impostazioni
-      </Link>
       <h1>Conti</h1>
       {accounts.isPending || idsInUse.isPending ? (
         <p role="status" className="settings__status">

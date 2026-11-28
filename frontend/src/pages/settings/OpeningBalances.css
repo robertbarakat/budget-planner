@@ -67,6 +67,11 @@
     align-items: flex-end;
   }
 
+  /* Scheda in sola lettura: nome, importo e azioni centrati sulla stessa linea. */
+  div.opening-balances__row {
+    align-items: center;
+  }
+
   .opening-balances__field {
     flex: 1;
   }
