@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { Outlet } from 'react-router'
 import { queryClient } from './api/query-client.ts'
+import { checkForUpdate } from './lib/register-sw.ts'
 import { usePullToRefresh } from './lib/use-pull-to-refresh.ts'
 import SideNav from './components/SideNav.tsx'
 import MobileNav from './components/MobileNav.tsx'
@@ -12,7 +13,11 @@ import './App.css'
 export default function App() {
   const contentRef = useRef<HTMLDivElement>(null)
   // Tirando giù dall'inizio della pagina si rileggono tutti i dati.
-  const { pull, refreshing, threshold } = usePullToRefresh(contentRef, () => queryClient.invalidateQueries())
+  const { pull, refreshing, threshold } = usePullToRefresh(contentRef, () => {
+    // Oltre ai dati si cerca anche una nuova versione dell'app (con l'app installata non c'è il tasto ricarica).
+    checkForUpdate()
+    return queryClient.invalidateQueries()
+  })
   return (
     <div className="app-shell">
       <div className="app-notices">

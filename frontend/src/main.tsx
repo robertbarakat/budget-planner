@@ -15,6 +15,7 @@ import { queryClient } from './api/query-client.ts'
 import { SessionProvider } from './api/auth.queries.tsx'
 import { getSupabase } from './api/supabase.ts'
 import { SnackbarProvider } from './components/Snackbar.tsx'
+import UpdateOverlay from './components/UpdateOverlay.tsx'
 import { registerServiceWorker } from './lib/register-sw.ts'
 import { routes } from './routes.tsx'
 
@@ -40,6 +41,7 @@ createRoot(document.getElementById('root')!).render(
         <SnackbarProvider>
           <SessionProvider>
             <RouterProvider router={router} />
+            <UpdateOverlay />
           </SessionProvider>
         </SnackbarProvider>
       </QueryClientProvider>
