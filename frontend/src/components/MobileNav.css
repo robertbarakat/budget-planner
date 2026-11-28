@@ -41,6 +41,14 @@
   text-decoration: none;
 }
 
+/* "Altro" è un pulsante: stesso aspetto delle altre voci (senza bordo e senza rilievo del browser). */
+button.mobile-nav__item {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
 .mobile-nav__label {
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
@@ -48,12 +56,14 @@
 }
 
 /* Voce attiva: colore + grassetto + sfondo + barra in alto (non solo colore) */
-.mobile-nav__item[aria-current='page'] {
+.mobile-nav__item[aria-current='page'],
+.mobile-nav__item[data-state='open'] {
   color: var(--color-primary-strong);
   background: var(--color-primary-soft);
 }
 
-.mobile-nav__item[aria-current='page'] .mobile-nav__label {
+.mobile-nav__item[aria-current='page'] .mobile-nav__label,
+.mobile-nav__item[data-state='open'] .mobile-nav__label {
   font-weight: var(--font-weight-semibold);
 }
 
