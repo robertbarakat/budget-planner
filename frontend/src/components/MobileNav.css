@@ -65,3 +65,15 @@
     display: none;
   }
 }
+
+/* Schermi molto stretti (320px): sei voci devono starci senza scorrere. */
+@media (max-width: 359px) {
+  .mobile-nav__bar {
+    padding-inline: var(--space-2);
+  }
+
+  .mobile-nav__item {
+    min-width: 0;
+    padding-inline: var(--space-2);
+  }
+}

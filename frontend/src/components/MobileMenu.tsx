@@ -1,21 +1,24 @@
 import { DropdownMenu } from 'radix-ui'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { useSession } from '../api/auth.queries.tsx'
-import { KebabIcon, LogoutIcon } from './icons.tsx'
+import { LogoutIcon, MoreIcon } from './icons.tsx'
 import { manageItems } from './nav-items.ts'
 import { navIcons } from './nav-icons.tsx'
 import './MobileMenu.css'
 
-/** Menu del telefono, in alto a destra: gestione (conti, voci, ricorrenze, clienti) ed uscita. */
+/** "Altro" nella barra inferiore del telefono: conti, clienti, voci, ricorrenze ed uscita. */
 export default function MobileMenu() {
   const { signOut } = useSession()
+  const { pathname } = useLocation()
+  const inManage = manageItems.some((item) => pathname.startsWith(item.to))
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger className="mobile-menu__trigger" aria-label="Menu">
-        <KebabIcon />
+      <DropdownMenu.Trigger className="mobile-nav__item" aria-current={inManage ? 'page' : undefined}>
+        <MoreIcon />
+        <span className="mobile-nav__label">Altro</span>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="mobile-menu" align="end" sideOffset={4}>
+        <DropdownMenu.Content className="mobile-menu" side="top" align="end" sideOffset={8}>
           {manageItems.map((item) => (
             <DropdownMenu.Item key={item.to} asChild>
               <Link to={item.to} className="mobile-menu__item">

@@ -3,7 +3,6 @@ import { Outlet } from 'react-router'
 import { queryClient } from './api/query-client.ts'
 import { usePullToRefresh } from './lib/use-pull-to-refresh.ts'
 import SideNav from './components/SideNav.tsx'
-import MobileMenu from './components/MobileMenu.tsx'
 import MobileNav from './components/MobileNav.tsx'
 import OfflineBanner from './components/OfflineBanner.tsx'
 import UpdateBanner from './components/UpdateBanner.tsx'
@@ -27,9 +26,6 @@ export default function App() {
             {refreshing ? 'Aggiorno…' : pull >= threshold ? 'Rilascia per aggiornare' : 'Tira per aggiornare'}
           </div>
         )}
-        <div className="app-topbar">
-          <MobileMenu />
-        </div>
         <Outlet />
       </div>
       <MobileNav />

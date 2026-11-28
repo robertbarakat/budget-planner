@@ -22,6 +22,7 @@ describe('MobileNav', () => {
     expect(nav).toHaveTextContent('Budget')
     expect(nav).toHaveTextContent('Analisi')
     expect(nav).toHaveTextContent('Tasse')
+    expect(nav).toHaveTextContent('Altro')
     expect(nav).not.toHaveTextContent('Impostazioni')
     expect(mobileNav().getByRole('link', { name: 'Nuovo movimento' })).toHaveAttribute(
       'href',
@@ -56,9 +57,9 @@ describe('MobileNav nella schermata Nuovo movimento', () => {
 })
 
 describe('MobileMenu', () => {
-  it('in alto a destra apre Conti, Clienti, Voci e categorie, Ricorrenze ed Esci', async () => {
+  it('"Altro" in basso a destra apre Conti, Clienti, Voci e categorie, Ricorrenze ed Esci', async () => {
     await renderAt('/')
-    await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Altro' }))
     for (const name of ['Conti', 'Clienti', 'Voci e categorie', 'Ricorrenze']) {
       expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument()
     }

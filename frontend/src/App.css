@@ -15,18 +15,7 @@
   padding: var(--space-9);
 }
 
-/* Uscita su mobile; da desktop sta nella barra laterale */
-.app-topbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: var(--space-6);
-}
-
 @media (min-width: 1024px) {
-  .app-topbar {
-    display: none;
-  }
-
 
   .app-shell {
     flex-direction: row;

@@ -2,6 +2,7 @@ import ActionBar from './ActionBar.tsx'
 import { Link, NavLink, useLocation } from 'react-router'
 import { paths } from '../paths.ts'
 import { navIcons } from './nav-icons.tsx'
+import MobileMenu from './MobileMenu.tsx'
 import { mobileNavItems } from './nav-items.ts'
 import './MobileNav.css'
 
@@ -32,6 +33,9 @@ export default function MobileNav() {
               </NavLink>
             </li>
           ))}
+          <li className="mobile-nav__cell">
+            <MobileMenu />
+          </li>
         </ul>
       </nav>
     </div>
