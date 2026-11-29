@@ -131,12 +131,30 @@ Scelta (proposta dal ticket, da confermare): le scadenze con importo modificato 
 - `security invoker` (valgono le policy RLS), `search_path` vuoto; `execute` revocato a `public` e `anon`, concesso ad `authenticated`.
 - Dimensione e tempi sui dati attuali (2025-2026): circa 38.000 caratteri di JSON (circa 11.000 token), 117 serie, 45 ms.
 
-## Analisi IA annuale (`insights`)
-`insights`: year (smallint, chiave primaria), payload (jsonb), created_at, updated_at. Una riga per anno, scritta dalla routine IA il 2 di ogni mese (aggiorna l'anno in corso; gli anni passati si analizzano una volta sola) tramite l'endpoint `backend/api/ai.ts`.
+### `ai_context` (contesto per il consulente IA)
+`public.ai_context(p_today date default null) returns jsonb`: sola lettura (`stable`, `security invoker`, `search_path` vuoto; `execute` revocato a `public` e `anon`, concesso ad `authenticated`). Riusa `monthly_summary`. Un unico JSON sotto i 45.000 caratteri (se lo supera riduce prima le note per voce, poi i movimenti grandi: `detail_level` 0, 1 o 2). I campi a zero, nulli o vuoti non si mandano: un campo assente vale 0, falso o vuoto (`jsonb_strip_nulls`).
+- **Anno e periodo**: l'anno è quello dell'ultimo mese chiuso (`closed_months`, il più recente); `period_actual` va da gennaio a quel mese. Senza mesi chiusi restituisce solo `last_closed_month = null`. I mesi non chiusi prima dell'ultimo chiuso sono in `unclosed_gaps`.
+- **Reale e previsto separati**: per ogni voce `actual_ytd` (reale dei mesi chiusi), `planned_ytd` (previsto degli stessi mesi), `partial_actual_open` (reale già registrato nei mesi aperti), `planned_open` (previsto dei mesi aperti) e `projection_year_end = actual_ytd + planned_open`. Totali per macro-area e tipo (spesa/entrata).
+- **Stesso periodo**: `prior` = fino a due anni precedenti con movimenti, con `same_period` (stessi mesi dell'anno corrente) e `full_year`. Mai periodi di lunghezza diversa.
+- **Descrizioni**: per voce le tre note più pesanti (`top_notes`, testo in minuscolo, max 40 caratteri); `large_transactions`: 25 spese e 8 entrate più grandi del periodo, 10 spese dell'anno prima nello stesso periodo, con data, categoria e commento (max 120 caratteri).
+- **`expected_income`**: righe di budget di entrata nei mesi aperti, con `status = in_attesa` (previsione, non "mancante").
+- **`recurrences`**: ricorrenze non archiviate e non scadute, con prossima scadenza, residuo (numero e importo delle scadenze non ancora registrate da oggi), ultima scadenza, `open_ended` se senza `end_date`.
+- **`fiscal`**: parametri dell'anno, incassi professionali (reale, proiezione, anni prima), scadenze F24 ancora da pagare (`f24_unpaid`, da gennaio dell'anno a dicembre dell'anno dopo, max 30) e un totale di quelle già pagate (`f24_paid`: numero e importo), rateizzazioni con rate residue.
+- **`cash`**: saldo iniziale dell'anno, cassa a fine ultimo mese chiuso (iniziale + flussi reali), flusso previsto dei mesi aperti, cassa prevista a fine anno.
+- `ai_summary` resta nel database ma non è più usata dall'endpoint.
 
-- `year` tra 2000 e 2100 (`check`). `payload` è un oggetto JSON di al massimo 32 KB (`check`) con la forma `{ summary, total_spent, items: [{ title, detail, area, kind, annual_saving }] }`; `kind` è `fixed` (spesa non comprimibile) o `reducible`; `annual_saving` è il risparmio annuo stimato o `null`. La forma è validata dall'endpoint. L'analisi usa solo la spesa reale dell'anno, mai il previsto.
+## Analisi IA mensile (`insights`)
+`insights`: month (date, chiave primaria, primo giorno del mese analizzato), payload (jsonb), memory (jsonb, default `{}`), created_at, updated_at. Una riga per mese analizzato (l'ultimo mese chiuso), scritta dalla routine IA il 2 di ogni mese tramite l'endpoint `backend/api/ai.ts`. La chiave è passata da `year` a `month` (la migrazione si ferma se la tabella contiene righe).
+
+- `month` è il primo giorno del mese (`check`). `payload` e `memory` sono oggetti JSON di al massimo 32 KB ciascuno (`check`).
+- `payload` (mostrato all'utente): `{ summary, items: [{ budget_item_id, title, detail, nature, amount_ytd, annual_saving }], income_ideas: [{ title, detail }], tax_flags: [{ title, detail }] }`. `nature`: `blocked` (impegno già preso: non aggiungerne altri), `contract` (dipende da un contratto: valuta se cambiarlo), `reducible` (tagliabile), `extraordinary` (una tantum), `ok`. `amount_ytd` è il reale gennaio..mese analizzato; `annual_saving` il risparmio annuo stimato o `null`. `income_ideas` sono spunti generali sulle entrate; `tax_flags` sono segnalazioni da confermare col commercialista.
+- `memory` (dossier per il mese dopo): `{ summary, follow_ups: [testo], watch: [{ budget_item_id, note }] }`.
 - RLS e policy `insights_owner` come le altre tabelle; `anon` senza privilegi.
-- Endpoint `api/ai.ts` (autenticato con `AI_ROUTINE_KEY`, header `Authorization: Bearer`): `GET ?from=&to=` restituisce `ai_summary` (massimo 36 mesi); `GET ?saved=1` restituisce le analisi salvate; `POST` salva l'analisi di un anno con upsert. Usa la chiave di servizio ma legge solo `ai_summary` e `insights` e scrive solo `insights`.
+- Endpoint `api/ai.ts` (autenticato con `AI_ROUTINE_KEY`, header `Authorization: Bearer`):
+  - `GET` (o `?view=context`): `{ context: ai_context(oggi), previous: { month, memory } | null }`.
+  - `GET ?view=latest`: l'ultima analisi; `GET ?view=history`: le ultime 24.
+  - `POST`: salva l'analisi. Validazione rigida (campi sconosciuti, tipi, lunghezze e liste massime); `month` deve essere `YYYY-MM` e coincidere con l'ultimo mese chiuso; ogni `budget_item_id` (nelle voci e in `memory.watch`) deve esistere in `budget_items`, altrimenti 400 e niente viene salvato. Upsert sul mese.
+  - Usa la chiave di servizio ma legge solo `ai_context`, `insights` e gli id di `budget_items`, e scrive solo `insights`. Corpo massimo 40 KB.
 - Variabili d'ambiente (Vercel): `AI_ROUTINE_KEY` (almeno 32 caratteri), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## Parametri fiscali (BP-98)

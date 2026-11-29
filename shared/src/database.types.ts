@@ -55,6 +55,12 @@ export type Database = {
 isOneToOne: false
       referencedRelation: "budget_items"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "budget_entries_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["id"]
     }
                   ]
                 },"budget_items": {
@@ -177,16 +183,16 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"installment_plans": {
+                },"insights": {
                   Row: {
-                    "archived": boolean,"created_at": string,"description": string,"id": number,"reference_year": number,"tax_type": Database["public"]['Enums']["tax_type"],"total_amount": number
+                    "created_at": string,"memory": NonNullable<Json>,"month": string,"payload": NonNullable<Json>,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived"?: boolean,"created_at"?: string,"description": string,"id"?: never,"reference_year": number,"tax_type": Database["public"]['Enums']["tax_type"],"total_amount": number
+                    "created_at"?: string,"memory"?: NonNullable<Json>,"month": string,"payload": NonNullable<Json>,"updated_at"?: string
                   }
                   Update: {
-                    "archived"?: boolean,"created_at"?: string,"description"?: string,"id"?: never,"reference_year"?: number,"tax_type"?: Database["public"]['Enums']["tax_type"],"total_amount"?: number
+                    "created_at"?: string,"memory"?: NonNullable<Json>,"month"?: string,"payload"?: NonNullable<Json>,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -211,6 +217,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"installment_plans": {
+                  Row: {
+                    "archived": boolean,"created_at": string,"description": string,"id": number,"reference_year": number,"tax_type": Database["public"]['Enums']["tax_type"],"total_amount": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived"?: boolean,"created_at"?: string,"description": string,"id"?: never,"reference_year": number,"tax_type": Database["public"]['Enums']["tax_type"],"total_amount": number
+                  }
+                  Update: {
+                    "archived"?: boolean,"created_at"?: string,"description"?: string,"id"?: never,"reference_year"?: number,"tax_type"?: Database["public"]['Enums']["tax_type"],"total_amount"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"installments": {
                   Row: {
                     "amount": number,"created_at": string,"due_date": string,"id": number,"interest": number,"number": number,"plan_id": number,"principal": number,"reference_year": number,"tax_type": Database["public"]['Enums']["tax_type"]
@@ -230,20 +250,6 @@ isOneToOne: false
       referencedRelation: "installment_plans"
       referencedColumns: ["id"]
     }
-                  ]
-                },"insights": {
-                  Row: {
-                    "created_at": string,"payload": NonNullable<Json>,"updated_at": string,"year": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"payload": NonNullable<Json>,"updated_at"?: string,"year": number
-                  }
-                  Update: {
-                    "created_at"?: string,"payload"?: NonNullable<Json>,"updated_at"?: string,"year"?: number
-                  }
-                  Relationships: [
-
                   ]
                 },"macro_areas": {
                   Row: {
@@ -337,16 +343,36 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"tax_parameters": {
+                },"revenue_forecasts": {
                   Row: {
-                    "activity_start_year": number,"created_at": string,"first_advance_due_date": string | null,"first_advance_percent": number,"first_advance_method": Database["public"]['Enums']["advance_method"],"has_other_pension_coverage": boolean,"id": number,"inps_rate": number,"is_startup": boolean,"profitability_coefficient": number,"second_advance_due_date": string | null,"second_advance_percent": number,"second_advance_method": Database["public"]['Enums']["advance_method"],"substitute_tax_rate": number,"year": number
+                    "budget_item_id": number,"collection_month": number,"collection_year": number,"created_at": string,"daily_rate": number,"days": number,"id": number,"work_month": number,"work_year": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "activity_start_year": number,"created_at"?: string,"first_advance_due_date"?: string | null,"first_advance_percent"?: number,"first_advance_method"?: Database["public"]['Enums']["advance_method"],"has_other_pension_coverage"?: boolean,"id"?: never,"inps_rate": number,"is_startup"?: boolean,"profitability_coefficient": number,"second_advance_due_date"?: string | null,"second_advance_percent"?: number,"second_advance_method"?: Database["public"]['Enums']["advance_method"],"substitute_tax_rate": number,"year": number
+                    "budget_item_id": number,"collection_month": number,"collection_year": number,"created_at"?: string,"daily_rate": number,"days": number,"id"?: never,"work_month": number,"work_year": number
                   }
                   Update: {
-                    "activity_start_year"?: number,"created_at"?: string,"first_advance_due_date"?: string | null,"first_advance_percent"?: number,"first_advance_method"?: Database["public"]['Enums']["advance_method"],"has_other_pension_coverage"?: boolean,"id"?: never,"inps_rate"?: number,"is_startup"?: boolean,"profitability_coefficient"?: number,"second_advance_due_date"?: string | null,"second_advance_percent"?: number,"second_advance_method"?: Database["public"]['Enums']["advance_method"],"substitute_tax_rate"?: number,"year"?: number
+                    "budget_item_id"?: number,"collection_month"?: number,"collection_year"?: number,"created_at"?: string,"daily_rate"?: number,"days"?: number,"id"?: never,"work_month"?: number,"work_year"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "revenue_forecasts_budget_item_id_fkey"
+      columns: ["budget_item_id"]
+isOneToOne: false
+      referencedRelation: "budget_items"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tax_parameters": {
+                  Row: {
+                    "activity_start_year": number,"created_at": string,"first_advance_due_date": string | null,"first_advance_method": Database["public"]['Enums']["advance_method"],"first_advance_percent": number,"has_other_pension_coverage": boolean,"id": number,"inps_rate": number,"is_startup": boolean,"profitability_coefficient": number,"second_advance_due_date": string | null,"second_advance_method": Database["public"]['Enums']["advance_method"],"second_advance_percent": number,"substitute_tax_rate": number,"year": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activity_start_year": number,"created_at"?: string,"first_advance_due_date"?: string | null,"first_advance_method"?: Database["public"]['Enums']["advance_method"],"first_advance_percent"?: number,"has_other_pension_coverage"?: boolean,"id"?: never,"inps_rate": number,"is_startup"?: boolean,"profitability_coefficient": number,"second_advance_due_date"?: string | null,"second_advance_method"?: Database["public"]['Enums']["advance_method"],"second_advance_percent"?: number,"substitute_tax_rate": number,"year": number
+                  }
+                  Update: {
+                    "activity_start_year"?: number,"created_at"?: string,"first_advance_due_date"?: string | null,"first_advance_method"?: Database["public"]['Enums']["advance_method"],"first_advance_percent"?: number,"has_other_pension_coverage"?: boolean,"id"?: never,"inps_rate"?: number,"is_startup"?: boolean,"profitability_coefficient"?: number,"second_advance_due_date"?: string | null,"second_advance_method"?: Database["public"]['Enums']["advance_method"],"second_advance_percent"?: number,"substitute_tax_rate"?: number,"year"?: number
                   }
                   Relationships: [
                     
@@ -389,26 +415,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"revenue_forecasts": {
-                  Row: {
-                    "budget_item_id": number,"collection_month": number,"collection_year": number,"created_at": string,"daily_rate": number,"days": number,"id": number,"work_month": number,"work_year": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "budget_item_id": number,"collection_month": number,"collection_year": number,"created_at"?: string,"daily_rate": number,"days": number,"id"?: never,"work_month": number,"work_year": number
-                  }
-                  Update: {
-                    "budget_item_id"?: number,"collection_month"?: number,"collection_year"?: number,"created_at"?: string,"daily_rate"?: number,"days"?: number,"id"?: never,"work_month"?: number,"work_year"?: number
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "revenue_forecasts_budget_item_id_fkey"
-      columns: ["budget_item_id"]
-isOneToOne: false
-      referencedRelation: "budget_items"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"worked_days": {
                   Row: {
                     "client_id": number,"created_at": string,"days": number,"id": number,"month": number,"year": number
@@ -435,7 +441,13 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "apply_recurrence":
+            "ai_context":
+{ Args: { "p_today"?: string }; Returns: Json
+                           },
+"ai_summary":
+{ Args: { "p_from": string,"p_to": string }; Returns: Json
+                           },
+"apply_recurrence":
 { Args: { "p_due_dates": (string)[],"p_recurrence_id": number }; Returns: number
                            },
 "archive_recurrence":
@@ -446,12 +458,9 @@ isOneToOne: false
               "expense_total": number,"income_total": number,"inserted_count": number,"transfer_total": number
             }[]
                            },
-"ai_summary":
-{ Args: { "p_from": string,"p_to": string }; Returns: Json
-                           },
 "monthly_summary":
 { Args: { "p_from": string,"p_to": string }; Returns: {
-              "actual": number,"budget_item": string,"budget_item_id": number,"category": string | null,"category_id": number | null,"is_closed": boolean,"is_tax": boolean,"kind": string,"macro_area": string,"macro_area_id": number,"month": number,"planned": number,"year": number
+              "actual": number,"budget_item": string,"budget_item_id": number,"category": string,"category_id": number,"is_closed": boolean,"is_tax": boolean,"kind": string,"macro_area": string,"macro_area_id": number,"month": number,"planned": number,"year": number
             }[]
                            },
 "reclassify_category_history":
@@ -474,6 +483,9 @@ isOneToOne: false
 { Args: { "p_entries": Json,"p_from_month": number,"p_from_year": number,"p_to_month": number,"p_to_year": number }; Returns: {
               "deleted_count": number,"inserted_count": number
             }[]
+                           },
+"sync_revenue_forecast_entry":
+{ Args: { "p_item": number,"p_month": number,"p_year": number }; Returns: undefined
                            }
           }
           Enums: {
