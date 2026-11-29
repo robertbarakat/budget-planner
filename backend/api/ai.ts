@@ -1,6 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
-import { loadConfig } from '../src/config.ts'
 
 // Funzione amministrativa esplicita: usa la chiave di servizio (aggira la RLS) ma è chiamata solo dalla routine mensile IA,
 // autenticata con AI_ROUTINE_KEY. Legge solo `ai_summary` e scrive solo la tabella `insights`; nessun'altra query.
@@ -23,13 +22,12 @@ function authorized(request: Request): boolean {
   return timingSafeEqual(sha(expected), sha(given))
 }
 
+// Variabili lette qui (senza importare da src/): Vercel compila ogni file in place e un import con estensione .ts non si risolve.
 function db() {
-  try {
-    const config = loadConfig()
-    return createClient(config.supabaseUrl, config.supabaseServiceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
-  } catch {
-    return null
-  }
+  const url = process.env.SUPABASE_URL?.trim()
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+  if (!url || !key) return null
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 
 function isRealDate(s: string): boolean {
