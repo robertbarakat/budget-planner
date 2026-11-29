@@ -13,6 +13,9 @@ insert into public.budget_items (macro_area_id, name, kind) select id, 't_mutuo'
 insert into public.budget_items (macro_area_id, name, kind) select id, 't_cibo', 'expense' from public.macro_areas where name = 't_casa';
 insert into public.budget_items (macro_area_id, name, kind) select id, 't_ricavi', 'income' from public.macro_areas where name = 't_lavoro';
 insert into public.categories (budget_item_id, name) select id, 'c_' || substr(name, 3) from public.budget_items where name in ('t_mutuo', 't_cibo', 't_ricavi');
+insert into public.budget_items (macro_area_id, name, kind) select id, 't_extra', 'expense' from public.macro_areas where name = 't_casa';
+insert into public.categories (budget_item_id, name) select id, 'c_pizza' from public.budget_items where name = 't_extra';
+insert into public.categories (budget_item_id, name) select id, 'c_super' from public.budget_items where name = 't_extra';
 insert into public.accounts (name) values ('t_conto');
 insert into public.opening_balances (account_id, year, amount) select id, 2026, 1000 from public.accounts where name = 't_conto';
 
@@ -42,6 +45,14 @@ select pg_temp.tx('expense', '2025-12-15', 200, 'c_cibo');
 select pg_temp.tx('expense', '2025-03-10', 300, 'c_mutuo');
 select pg_temp.tx('income', '2025-03-25', 500, 'c_ricavi');
 select pg_temp.tx('income', '2025-12-20', 700, 'c_ricavi');
+
+-- Voce con due categorie: 2026 pizza 60 (feb), super 140 (mar) + 10 (aprile, aperto); 2025 pizza 20 (mar), super 100 (gen) + 50 (aprile, fuori periodo)
+select pg_temp.tx('expense', '2026-02-12', 60, 'c_pizza');
+select pg_temp.tx('expense', '2026-03-12', 140, 'c_super');
+select pg_temp.tx('expense', '2026-04-12', 10, 'c_super');
+select pg_temp.tx('expense', '2025-03-12', 20, 'c_pizza');
+select pg_temp.tx('expense', '2025-01-12', 100, 'c_super');
+select pg_temp.tx('expense', '2025-04-12', 50, 'c_super');
 
 -- Previsto 2026: cibo gen 120 (mese chiuso), apr 120, mag 120; mutuo apr 300, mag 300; ricavi apr 1500, mag 1500
 insert into public.budget_entries (budget_item_id, year, month, amount)
@@ -108,8 +119,8 @@ select is((select (j->>'actual_ytd')::numeric from ctx_items where name = 't_ric
 select is((select (j->>'projection_year_end')::numeric from ctx_items where name = 't_ricavi'), 6000.00::numeric, 'ricavi: proiezione 3000 + 3000');
 select is((select (j->'prior'->0->>'full_year')::numeric from ctx_items where name = 't_ricavi'), 1200.00::numeric, 'ricavi 2025: anno intero 1200');
 -- Totali di area: casa, spese = 280 + 900 = 1180; 2025 stesso periodo 230 + 300 = 530
-select is((select (ma->'totals'->'expense'->>'actual_ytd')::numeric from ctx, jsonb_array_elements(ctx.j->'macro_areas') ma where ma->>'name' = 't_casa'), 1180.00::numeric, 'area casa: spese reali 1180');
-select is((select (ma->'totals'->'expense'->'prior'->0->>'same_period')::numeric from ctx, jsonb_array_elements(ctx.j->'macro_areas') ma where ma->>'name' = 't_casa'), 530.00::numeric, 'area casa 2025: stesso periodo 530');
+select is((select (ma->'totals'->'expense'->>'actual_ytd')::numeric from ctx, jsonb_array_elements(ctx.j->'macro_areas') ma where ma->>'name' = 't_casa'), 1380.00::numeric, 'area casa: spese reali 1180 + 200 della voce con categorie');
+select is((select (ma->'totals'->'expense'->'prior'->0->>'same_period')::numeric from ctx, jsonb_array_elements(ctx.j->'macro_areas') ma where ma->>'name' = 't_casa'), 650.00::numeric, 'area casa 2025: stesso periodo 530 + 120');
 select is((select (ma->>'is_professional')::boolean from ctx, jsonb_array_elements(ctx.j->'macro_areas') ma where ma->>'name' = 't_lavoro'), true, 'area lavoro marcata professionale');
 
 -- Campi a zero, nulli o vuoti non si mandano
@@ -120,6 +131,20 @@ select ok((select j ? 'partial_actual_open' from ctx_items where name = 't_cibo'
 select ok((select not (ma ? 'is_professional') from ctx, jsonb_array_elements(ctx.j->'macro_areas') ma where ma->>'name' = 't_casa'), 'area non professionale: campo non mandato');
 select ok((select not exists (select 1 from ctx, jsonb_array_elements(ctx.j->'large_transactions'->'expenses') e where e ? 'comment' and e->>'comment' is null)), 'nessun commento nullo');
 select is((select ctx.j::text ~ ': null' from ctx), false, 'nessun valore null nel JSON');
+
+-- Dettaglio per categoria (solo voci con almeno due categorie con importi)
+select is((select jsonb_array_length(j->'categories') from ctx_items where name = 't_extra'), 2, 't_extra: due categorie');
+select is((select j->'categories'->0->>'name' from ctx_items where name = 't_extra'), 'c_super', 'ordinate per reale: prima super');
+select is((select (j->'categories'->0->>'actual_ytd')::numeric from ctx_items where name = 't_extra'), 140.00::numeric, 'super: reale gen-mar 140');
+select is((select (j->'categories'->0->>'partial_actual_open')::numeric from ctx_items where name = 't_extra'), 10.00::numeric, 'super: reale parziale di aprile 10');
+select is((select (j->'categories'->0->'prior'->0->>'same_period')::numeric from ctx_items where name = 't_extra'), 100.00::numeric, 'super 2025: stesso periodo 100 (aprile escluso)');
+select is((select (j->'categories'->1->>'actual_ytd')::numeric from ctx_items where name = 't_extra'), 60.00::numeric, 'pizza: reale 60');
+select ok((select not (j->'categories'->1 ? 'partial_actual_open') from ctx_items where name = 't_extra'), 'pizza: reale parziale a zero non mandato');
+select is((select (j->'categories'->1->'prior'->0->>'same_period')::numeric from ctx_items where name = 't_extra'), 20.00::numeric, 'pizza 2025: stesso periodo 20');
+select ok((select not (j ? 'planned_open') from ctx_items where name = 't_extra'), 't_extra: nessun previsto inventato');
+select ok((select not (j ? 'categories') from ctx_items where name = 't_cibo'), 'voce con una sola categoria: nessun dettaglio duplicato');
+select ok((select not (j ? 'categories') from ctx_items where name = 't_mutuo'), 'mutuo: una categoria, nessun dettaglio');
+select is((select j->>'category_planned' from ctx), 'non disponibile: il previsto esiste solo per voce, non per categoria', 'il previsto per categoria è dichiarato assente');
 
 -- Entrate attese: aprile e maggio 1500 ciascuno, in attesa
 select is((select jsonb_array_length(j->'expected_income') from ctx), 2, 'entrate attese: due mesi aperti');
@@ -156,9 +181,9 @@ select is((select (p->>'remaining_count')::int from ctx, jsonb_array_elements(ct
 select is((select (p->>'remaining_amount')::numeric from ctx, jsonb_array_elements(ctx.j->'fiscal'->'installment_plans') p), 200.00::numeric, 'rateizzazione: residuo 200');
 
 -- Cassa: 1000 + (3000 - 900 - 280) = 2820; previsto aperto: 3000 - 600 - 240 = 2160; fine anno 4980
-select is((select (j->'cash'->>'end_last_closed_month')::numeric from ctx), 2820.00::numeric, 'cassa a fine marzo 2820');
+select is((select (j->'cash'->>'end_last_closed_month')::numeric from ctx), 2620.00::numeric, 'cassa a fine marzo 2820 - 200');
 select is((select (j->'cash'->>'planned_net_open_months')::numeric from ctx), 2160.00::numeric, 'flusso previsto dei mesi aperti 2160');
-select is((select (j->'cash'->>'projection_year_end')::numeric from ctx), 4980.00::numeric, 'cassa prevista a fine anno 4980');
+select is((select (j->'cash'->>'projection_year_end')::numeric from ctx), 4780.00::numeric, 'cassa prevista a fine anno 4980 - 200');
 
 -- Un buco: marzo riaperto, chiuso maggio -> ultimo chiuso maggio, aprile e marzo nei buchi
 delete from public.closed_months where year = 2026 and month = 3;

@@ -179,6 +179,22 @@ describe('POST /api/ai (analisi mensile)', () => {
     }
   })
 
+  it('accetta il caso più grande e resta sotto il tetto di 128 KB del payload (anche con tutte lettere accentate)', async () => {
+    const max = {
+      ...good,
+      summary: 'a'.repeat(3000),
+      items: Array(25).fill({ ...good.items[0], detail: 'è'.repeat(1500) }),
+      income_ideas: Array(5).fill({ title: 't'.repeat(120), detail: 'è'.repeat(1500) }),
+      tax_flags: Array(5).fill({ title: 't'.repeat(120), detail: 'è'.repeat(1500) }),
+      memory: { summary: 'a'.repeat(3000), follow_ups: Array(10).fill('a'.repeat(300)), watch: Array(15).fill({ budget_item_id: 7, note: 'a'.repeat(300) }) },
+    }
+    const body = JSON.stringify(max)
+    expect(new TextEncoder().encode(body).length).toBeLessThan(160_000)
+    expect((await post(max)).status).toBe(201)
+    const [row] = upsert.mock.calls[0] as [{ payload: unknown }]
+    expect(new TextEncoder().encode(JSON.stringify(row.payload)).length).toBeLessThan(131_072)
+  })
+
   it('rifiuta una voce inesistente (nelle analisi o nella memoria) senza salvare', async () => {
     inIds.mockResolvedValue({ data: [], error: null })
     const res = await post(good)
@@ -212,7 +228,7 @@ describe('POST /api/ai (analisi mensile)', () => {
     'anno fuori intervallo': mutate((b) => { b.month = '1999-10' }),
     'summary mancante': mutate((b) => { delete b.summary }),
     'summary vuoto': mutate((b) => { b.summary = '   ' }),
-    'summary oltre 1500': mutate((b) => { b.summary = 'a'.repeat(1501) }),
+    'summary oltre 3000': mutate((b) => { b.summary = 'a'.repeat(3001) }),
     'items non array': mutate((b) => { b.items = 'x' }),
     'oltre 25 items': mutate((b) => { b.items = Array(26).fill(good.items[0]) }),
     'campo in più in alto': mutate((b) => { b.extra = 1 }),
@@ -224,7 +240,9 @@ describe('POST /api/ai (analisi mensile)', () => {
     'id voce zero': mutate((b) => { b.items[0].budget_item_id = 0 }),
     'title mancante': mutate((b) => { delete b.items[0].title }),
     'title oltre 120': mutate((b) => { b.items[0].title = 'a'.repeat(121) }),
-    'detail oltre 600': mutate((b) => { b.items[0].detail = 'a'.repeat(601) }),
+    'detail oltre 1500': mutate((b) => { b.items[0].detail = 'a'.repeat(1501) }),
+    'spunto detail oltre 1500': mutate((b) => { b.income_ideas[0].detail = 'a'.repeat(1501) }),
+    'memoria summary oltre 3000': mutate((b) => { b.memory.summary = 'a'.repeat(3001) }),
     'nature non valida': mutate((b) => { b.items[0].nature = 'altro' }),
     'nature mancante': mutate((b) => { delete b.items[0].nature }),
     'amount_ytd negativo': mutate((b) => { b.items[0].amount_ytd = -5 }),
@@ -266,8 +284,8 @@ describe('POST /api/ai (analisi mensile)', () => {
     expect(upsert).not.toHaveBeenCalled()
   })
 
-  it('413 oltre 40 KB, anche con content-length bugiardo', async () => {
-    const big = JSON.stringify({ ...good, summary: 'a'.repeat(50_000) })
+  it('413 oltre 160 KB, anche con content-length bugiardo', async () => {
+    const big = JSON.stringify({ ...good, summary: 'a'.repeat(170_000) })
     expect((await post(big)).status).toBe(413)
     const lying = await POST(new Request('http://x/api/ai', { method: 'POST', headers: { ...auth, 'content-length': '10' }, body: big }))
     expect(lying.status).toBe(413)

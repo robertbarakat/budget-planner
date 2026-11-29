@@ -136,6 +136,7 @@ Scelta (proposta dal ticket, da confermare): le scadenze con importo modificato 
 - **Anno e periodo**: l'anno è quello dell'ultimo mese chiuso (`closed_months`, il più recente); `period_actual` va da gennaio a quel mese. Senza mesi chiusi restituisce solo `last_closed_month = null`. I mesi non chiusi prima dell'ultimo chiuso sono in `unclosed_gaps`.
 - **Reale e previsto separati**: per ogni voce `actual_ytd` (reale dei mesi chiusi), `planned_ytd` (previsto degli stessi mesi), `partial_actual_open` (reale già registrato nei mesi aperti), `planned_open` (previsto dei mesi aperti) e `projection_year_end = actual_ytd + planned_open`. Totali per macro-area e tipo (spesa/entrata).
 - **Stesso periodo**: `prior` = fino a due anni precedenti con movimenti, con `same_period` (stessi mesi dell'anno corrente) e `full_year`. Mai periodi di lunghezza diversa.
+- **Categorie**: dentro ogni voce non fiscale con almeno due categorie con importi, `categories` (ordinate per reale): per ognuna `actual_ytd`, `partial_actual_open` e `prior[].same_period` (reale degli stessi mesi degli anni precedenti). Il previsto non esiste per categoria e il campo `category_planned` lo dichiara. Il dettaglio sparisce al livello di riduzione 2.
 - **Descrizioni**: per voce le tre note più pesanti (`top_notes`, testo in minuscolo, max 40 caratteri); `large_transactions`: 25 spese e 8 entrate più grandi del periodo, 10 spese dell'anno prima nello stesso periodo, con data, categoria e commento (max 120 caratteri).
 - **`expected_income`**: righe di budget di entrata nei mesi aperti, con `status = in_attesa` (previsione, non "mancante").
 - **`recurrences`**: ricorrenze non archiviate e non scadute, con prossima scadenza, residuo (numero e importo delle scadenze non ancora registrate da oggi), ultima scadenza, `open_ended` se senza `end_date`.
@@ -146,15 +147,15 @@ Scelta (proposta dal ticket, da confermare): le scadenze con importo modificato 
 ## Analisi IA mensile (`insights`)
 `insights`: month (date, chiave primaria, primo giorno del mese analizzato), payload (jsonb), memory (jsonb, default `{}`), created_at, updated_at. Una riga per mese analizzato (l'ultimo mese chiuso), scritta dalla routine IA il 2 di ogni mese tramite l'endpoint `backend/api/ai.ts`. La chiave è passata da `year` a `month` (la migrazione si ferma se la tabella contiene righe).
 
-- `month` è il primo giorno del mese (`check`). `payload` e `memory` sono oggetti JSON di al massimo 32 KB ciascuno (`check`).
-- `payload` (mostrato all'utente): `{ summary, items: [{ budget_item_id, title, detail, nature, amount_ytd, annual_saving }], income_ideas: [{ title, detail }], tax_flags: [{ title, detail }] }`. `nature`: `blocked` (impegno già preso: non aggiungerne altri), `contract` (dipende da un contratto: valuta se cambiarlo), `reducible` (tagliabile), `extraordinary` (una tantum), `ok`. `amount_ytd` è il reale gennaio..mese analizzato; `annual_saving` il risparmio annuo stimato o `null`. `income_ideas` sono spunti generali sulle entrate; `tax_flags` sono segnalazioni da confermare col commercialista.
-- `memory` (dossier per il mese dopo): `{ summary, follow_ups: [testo], watch: [{ budget_item_id, note }] }`.
+- `month` è il primo giorno del mese (`check`). `payload` è un oggetto JSON di al massimo 128 KB (`check`) e `memory` di al massimo 32 KB (`check`).
+- `payload` (mostrato all'utente): `{ summary, items: [{ budget_item_id, title, detail, nature, amount_ytd, annual_saving }], income_ideas: [{ title, detail }], tax_flags: [{ title, detail }] }` (riepilogo fino a 3.000 caratteri, `detail` fino a 1.500, fino a 25 voci). `nature`: `blocked` (impegno già preso: non aggiungerne altri), `contract` (dipende da un contratto: valuta se cambiarlo), `reducible` (tagliabile), `extraordinary` (una tantum), `ok`. `amount_ytd` è il reale gennaio..mese analizzato; `annual_saving` il risparmio annuo stimato o `null`. `income_ideas` sono spunti generali sulle entrate; `tax_flags` sono segnalazioni da confermare col commercialista.
+- `memory` (dossier per il mese dopo): `{ summary (fino a 3.000 caratteri), follow_ups: [testo], watch: [{ budget_item_id, note }] }`.
 - RLS e policy `insights_owner` come le altre tabelle; `anon` senza privilegi.
 - Endpoint `api/ai.ts` (autenticato con `AI_ROUTINE_KEY`, header `Authorization: Bearer`):
   - `GET` (o `?view=context`): `{ context: ai_context(oggi), previous: { month, memory } | null }`.
   - `GET ?view=latest`: l'ultima analisi; `GET ?view=history`: le ultime 24.
   - `POST`: salva l'analisi. Validazione rigida (campi sconosciuti, tipi, lunghezze e liste massime); `month` deve essere `YYYY-MM` e coincidere con l'ultimo mese chiuso; ogni `budget_item_id` (nelle voci e in `memory.watch`) deve esistere in `budget_items`, altrimenti 400 e niente viene salvato. Upsert sul mese.
-  - Usa la chiave di servizio ma legge solo `ai_context`, `insights` e gli id di `budget_items`, e scrive solo `insights`. Corpo massimo 40 KB.
+  - Usa la chiave di servizio ma legge solo `ai_context`, `insights` e gli id di `budget_items`, e scrive solo `insights`. Corpo massimo 160 KB.
 - Variabili d'ambiente (Vercel): `AI_ROUTINE_KEY` (almeno 32 caratteri), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## Parametri fiscali (BP-98)

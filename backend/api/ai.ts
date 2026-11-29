@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 // Funzione amministrativa esplicita: usa la chiave di servizio (aggira la RLS) ma è chiamata solo dalla routine mensile IA,
 // autenticata con AI_ROUTINE_KEY. Legge `ai_context`, `insights` e (solo gli id) `budget_items`; scrive solo `insights`.
 
-const MAX_BODY_BYTES = 40_000
+const MAX_BODY_BYTES = 160_000
 const MAX_ITEMS = 25
 const MAX_SMALL_LISTS = 5
 const MAX_FOLLOW_UPS = 10
@@ -88,14 +88,14 @@ function parseIdeas(raw: unknown): Idea[] | null {
   if (!Array.isArray(raw) || raw.length > MAX_SMALL_LISTS) return null
   const out: Idea[] = []
   for (const it of raw) {
-    if (!isRecord(it) || !onlyKeys(it, ['title', 'detail']) || !isStr(it.title, 120) || !isStr(it.detail, 600)) return null
+    if (!isRecord(it) || !onlyKeys(it, ['title', 'detail']) || !isStr(it.title, 120) || !isStr(it.detail, 1500)) return null
     out.push({ title: it.title, detail: it.detail })
   }
   return out
 }
 
 function parseMemory(raw: unknown): Memory | null {
-  if (!isRecord(raw) || !onlyKeys(raw, ['summary', 'follow_ups', 'watch']) || !isStr(raw.summary, 1500)) return null
+  if (!isRecord(raw) || !onlyKeys(raw, ['summary', 'follow_ups', 'watch']) || !isStr(raw.summary, 3000)) return null
   if (!Array.isArray(raw.follow_ups) || raw.follow_ups.length > MAX_FOLLOW_UPS || !raw.follow_ups.every((f) => isStr(f, 300))) return null
   if (!Array.isArray(raw.watch) || raw.watch.length > MAX_WATCH) return null
   const watch: Memory['watch'] = []
@@ -110,12 +110,12 @@ function parse(raw: unknown): Body | null {
   if (!isRecord(raw) || !onlyKeys(raw, ['month', 'summary', 'items', 'income_ideas', 'tax_flags', 'memory'])) return null
   if (typeof raw.month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(raw.month)) return null
   const year = Number(raw.month.slice(0, 4))
-  if (year < 2000 || year > 2100 || !isStr(raw.summary, 1500)) return null
+  if (year < 2000 || year > 2100 || !isStr(raw.summary, 3000)) return null
   if (!Array.isArray(raw.items) || raw.items.length > MAX_ITEMS) return null
   const items: Finding[] = []
   for (const it of raw.items) {
     if (!isRecord(it) || !onlyKeys(it, ['budget_item_id', 'title', 'detail', 'nature', 'amount_ytd', 'annual_saving'])) return null
-    if (!isId(it.budget_item_id) || !isStr(it.title, 120) || !isStr(it.detail, 600)) return null
+    if (!isId(it.budget_item_id) || !isStr(it.title, 120) || !isStr(it.detail, 1500)) return null
     if (!NATURES.includes(it.nature as (typeof NATURES)[number]) || !isMoney(it.amount_ytd, 1e9)) return null
     if (it.annual_saving !== null && !isMoney(it.annual_saving, 10_000_000)) return null
     items.push({ budget_item_id: it.budget_item_id, title: it.title, detail: it.detail, nature: it.nature as Finding['nature'], amount_ytd: it.amount_ytd, annual_saving: it.annual_saving })

@@ -15,8 +15,10 @@ select throws_ok($$insert into public.insights (month, payload) values ('2026-10
 select throws_ok($$insert into public.insights (month, payload) values ('2026-09-01', '[]')$$, '23514', null, 'il payload deve essere un oggetto');
 select throws_ok($$insert into public.insights (month, payload) values ('2026-08-01', 'null')$$, '23514', null, 'il payload non può essere null JSON');
 select throws_ok($$insert into public.insights (month, payload, memory) values ('2026-07-01', '{}', '[]')$$, '23514', null, 'la memoria deve essere un oggetto');
-select throws_ok($$insert into public.insights (month, payload) values ('2026-06-01', jsonb_build_object('a', (select string_agg(md5(i::text), '') from generate_series(1, 3000) i)))$$,
-  '23514', null, 'il payload non supera 32 KB');
+select throws_ok($$insert into public.insights (month, payload) values ('2026-06-01', jsonb_build_object('a', (select string_agg(md5(i::text), '') from generate_series(1, 5000) i)))$$,
+  '23514', null, 'il payload non supera 128 KB');
+select lives_ok($$insert into public.insights (month, payload) values ('2026-04-01', jsonb_build_object('a', (select string_agg(md5(i::text), '') from generate_series(1, 1500) i)))$$, 'un payload da circa 48 KB è accettato');
+delete from public.insights where month = '2026-04-01';
 select throws_ok($$insert into public.insights (month, payload, memory) values ('2026-05-01', '{}', jsonb_build_object('a', (select string_agg(md5(i::text), '') from generate_series(1, 3000) i)))$$,
   '23514', null, 'la memoria non supera 32 KB');
 select throws_ok($$insert into public.insights (month, payload) values ('2026-10-01', '{}')$$, '23505', null, 'un solo record per mese');
