@@ -15,6 +15,7 @@ export const queryKeys = {
     openingBalances: ['accounts', 'opening_balances'] as const,
   },
   transactions: { all: ['transactions'] as const },
+  insights: { all: ['insights'] as const, list: ['insights', 'list'] as const },
   budget: {
     all: ['budget'] as const,
     entries: ['budget', 'entries'] as const,

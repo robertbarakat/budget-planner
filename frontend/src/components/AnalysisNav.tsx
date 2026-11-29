@@ -5,6 +5,7 @@ import './TaxNav.css'
 const tabs = [
   { to: paths.cashFlow, label: 'Flusso di cassa', end: true },
   { to: paths.statistics, label: 'Statistiche', end: false },
+  { to: paths.aiAnalysis, label: 'Analisi IA', end: false },
 ] as const
 
 /** Schede della sezione Analisi: stesso aspetto delle schede delle tasse. */

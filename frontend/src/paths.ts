@@ -8,6 +8,7 @@ export const paths = {
   cashFlow: '/cash-flow',
   budget: '/budget',
   statistics: '/cash-flow/statistics',
+  aiAnalysis: '/cash-flow/ai-analysis',
   tax: '/tax',
   taxF24: '/tax/f24',
   taxInstallments: '/tax/installments',

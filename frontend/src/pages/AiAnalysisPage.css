@@ -1,0 +1,124 @@
+.ai-analysis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.ai-analysis__note {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.ai-analysis__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+  padding: var(--space-7);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.ai-analysis__card h2 {
+  margin: 0;
+  font-size: var(--font-size-xl);
+}
+
+.ai-analysis__text {
+  margin: 0;
+}
+
+.ai-analysis__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.ai-analysis__list > li {
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.ai-analysis__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-4) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ai-analysis__chevron {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  border-right: 2px solid var(--color-text-muted);
+  border-bottom: 2px solid var(--color-text-muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+
+.ai-analysis__row[aria-expanded='true'] .ai-analysis__chevron {
+  transform: rotate(45deg);
+}
+
+.ai-analysis__row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-analysis__row-title {
+  display: block;
+  font-weight: var(--font-weight-semibold);
+}
+
+.ai-analysis__row-meta {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.ai-analysis__row-amount {
+  font-weight: var(--font-weight-semibold);
+}
+
+.ai-analysis__detail {
+  margin: 0 0 var(--space-5) var(--space-7);
+  color: var(--color-text-muted);
+}
+
+.ai-analysis__foot {
+  font-size: var(--font-size-sm);
+}
+
+.ai-analysis__badge {
+  display: inline-flex;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-semibold);
+}
+
+.ai-analysis__badge--reducible,
+.ai-analysis__badge--contract {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+.ai-analysis__idea {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+}

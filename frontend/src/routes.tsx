@@ -9,6 +9,7 @@ import NewTransactionPage from './pages/NewTransactionPage.tsx'
 import EditTransactionPage from './pages/EditTransactionPage.tsx'
 import InstallmentsPage from './pages/InstallmentsPage.tsx'
 import F24Page from './pages/F24Page.tsx'
+import AiAnalysisPage from './pages/AiAnalysisPage.tsx'
 import StatisticsPage from './pages/StatisticsPage.tsx'
 import TaxPage from './pages/TaxPage.tsx'
 import TransactionsPage from './pages/TransactionsPage.tsx'
@@ -36,6 +37,7 @@ export const routes: RouteObject[] = [
           { path: 'transactions/:id/edit', element: <EditTransactionPage /> },
           { path: 'cash-flow', element: <CashFlowPage /> },
           { path: 'cash-flow/statistics', element: <StatisticsPage /> },
+          { path: 'cash-flow/ai-analysis', element: <AiAnalysisPage /> },
           { path: 'budget', element: <BudgetPage /> },
           { path: 'tax', element: <TaxPage /> },
           { path: 'tax/f24', element: <F24Page /> },
