@@ -121,6 +121,24 @@ Scelta (proposta dal ticket, da confermare): le scadenze con importo modificato 
 - `public.archive_recurrence(p_recurrence_id, p_today) returns integer`: imposta `archived = true` ed elimina le scadenze future non modificate (con le righe di budget); le passate e le modificate a mano restano con le loro righe. Restituisce quante ne ha eliminate.
 - `security invoker`, `search_path` vuoto; `execute` revocato a `public` e `anon`, concesso ad `authenticated`.
 
+### `monthly_summary` e `ai_summary` (analisi dei risparmi con IA)
+`public.monthly_summary(p_from date, p_to date)` restituisce una riga per mese, voce e categoria con `actual` (reale) e `planned` (previsto), più `kind`, `is_tax` (voce fiscale) e `is_closed` (mese chiuso). `public.ai_summary(p_from date, p_to date)` restituisce lo stesso riepilogo in JSON compatto: macro-area -> voce -> categoria, con le serie mensili `actual` e `planned` allineate all'elenco `months`.
+
+- **Direzione naturale**: per una voce di spesa un'uscita conta + e un rimborso (entrata sulla stessa voce) conta -; per una voce di entrata il contrario. I trasferimenti non compaiono.
+- **Periodo**: usare mesi interi. Con un mese a metà il reale conta solo i giorni nell'intervallo, mentre il previsto è quello dell'intero mese. Estremi invertiti o nulli: errore `22023`.
+- **Categoria**: la riga ha la categoria del movimento o della riga di budget; se manca, `category` è `null` (nel JSON "(senza categoria)"). Categorie senza importi nel periodo non compaiono.
+- **Nessun dato personale**: solo nomi di macro-aree, voci e categorie e importi; mai descrizioni, conti o IBAN.
+- `security invoker` (valgono le policy RLS), `search_path` vuoto; `execute` revocato a `public` e `anon`, concesso ad `authenticated`.
+- Dimensione e tempi sui dati attuali (2025-2026): circa 38.000 caratteri di JSON (circa 11.000 token), 117 serie, 45 ms.
+
+## Suggerimenti di risparmio (`insights`)
+`insights`: month (data, chiave primaria), payload (jsonb), created_at, updated_at. Una riga per mese, scritta una volta al mese dalla routine IA tramite l'endpoint `backend/api/ai.ts`.
+
+- `month` è il primo giorno del mese (`check`). `payload` è un oggetto JSON di al massimo 32 KB (`check`) con la forma `{ summary, items: [{ title, detail, area, monthly_saving }] }`; la forma è validata dall'endpoint.
+- RLS e policy `insights_owner` come le altre tabelle; `anon` senza privilegi.
+- Endpoint `api/ai.ts` (autenticato con `AI_ROUTINE_KEY`, header `Authorization: Bearer`): `GET ?from=&to=` restituisce `ai_summary` (massimo 36 mesi); `POST` salva i suggerimenti del mese con upsert. Usa la chiave di servizio ma legge solo `ai_summary` e scrive solo `insights`.
+- Variabili d'ambiente (Vercel): `AI_ROUTINE_KEY` (almeno 32 caratteri), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`.
+
 ## Parametri fiscali (BP-98)
 `tax_parameters`: id, year, profitability_coefficient, inps_rate, substitute_tax_rate, is_startup, has_other_pension_coverage, activity_start_year, first/second_advance_due_date, first/second_advance_method (`historic`/`forecast`), first/second_advance_percent (default 50 e 50, li decide l'utente).
 

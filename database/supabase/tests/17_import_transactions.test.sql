@@ -33,10 +33,10 @@ select is((select count(*)::int from public.transactions), 4, 'inseriti 4 movime
 select is((select comment from public.transactions where amount = 12.5), 'cena', 'commento ripulito dagli spazi');
 select is((select count(*)::int from public.transactions where type = 'transfer' and category_id is null and budget_item_id is null), 1, 'trasferimento senza categoria né voce');
 
--- Con transactions non vuota fallisce (errcode 55000) e non scrive
+-- Con movimenti già presenti nello stesso periodo fallisce (errcode 55000) e non scrive (dal 19/11 un periodo senza movimenti è ammesso)
 select throws_ok(
-  $$select * from public.import_transactions('[{"type":"income","transaction_date":"2026-04-01","amount":1,"account":"t_conto_a","category":"t_cat_entrata","budget_item":"t_ricavi"}]'::jsonb)$$,
-  '55000', null, 'con transactions non vuota fallisce');
+  $$select * from public.import_transactions('[{"type":"income","transaction_date":"2026-03-10","amount":1,"account":"t_conto_a","category":"t_cat_entrata","budget_item":"t_ricavi"}]'::jsonb)$$,
+  '55000', null, 'con movimenti nello stesso periodo fallisce');
 select is((select count(*)::int from public.transactions), 4, 'nessun movimento aggiunto dopo il rifiuto');
 
 -- Svuota per i test successivi (dentro la transazione di test)

@@ -12,8 +12,8 @@ insert into public.transactions (type, transaction_date, amount, account_id, des
   select 'transfer', '2031-06-30', 100, a.id, b.id from public.accounts a, public.accounts b where a.name = 't_a' and b.name = 't_b';
 insert into public.installment_plans (description, total_amount, tax_type, reference_year)
   values ('t_plan', 3000, 'inps_balance', 2031);
-insert into public.installments (plan_id, number, due_date, amount)
-  select id, 1, '2031-06-30', 1000 from public.installment_plans where description = 't_plan';
+insert into public.installments (plan_id, number, due_date, amount, tax_type, reference_year, principal)
+  select id, 1, '2031-06-30', 1000, 'substitute_tax_balance', 2026, greatest(1000, 0) from public.installment_plans where description = 't_plan';
 
 select lives_ok($$insert into public.f24_deadlines (reference_year, tax_type, due_date, amount)
   values (2031, 'substitute_tax_balance', '2031-06-30', 500)$$, 'scadenza senza collegamenti accettata');

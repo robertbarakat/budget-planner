@@ -16,24 +16,24 @@ select throws_ok($$insert into public.installment_plans (description, total_amou
 select throws_ok($$insert into public.installment_plans (description, total_amount, tax_type, reference_year)
   values ('t_bad', 100, 'iva', 2031)$$, '22P02', null, 'tributo non previsto rifiutato');
 
-select lives_ok($$insert into public.installments (plan_id, number, due_date, amount)
-  select id, 1, '2031-06-30', 1000 from public.installment_plans where description = 't_plan'$$, 'rata valida accettata');
-select throws_ok($$insert into public.installments (plan_id, number, due_date, amount)
-  select id, 1, '2031-07-31', 1000 from public.installment_plans where description = 't_plan'$$,
+select lives_ok($$insert into public.installments (plan_id, number, due_date, amount, tax_type, reference_year, principal)
+  select id, 1, '2031-06-30', 1000, 'substitute_tax_balance', 2026, greatest(1000, 0) from public.installment_plans where description = 't_plan'$$, 'rata valida accettata');
+select throws_ok($$insert into public.installments (plan_id, number, due_date, amount, tax_type, reference_year, principal)
+  select id, 1, '2031-07-31', 1000, 'substitute_tax_balance', 2026, greatest(1000, 0) from public.installment_plans where description = 't_plan'$$,
   '23505', null, 'due rate con lo stesso numero nella stessa rateizzazione rifiutate');
-select lives_ok($$insert into public.installments (plan_id, number, due_date, amount)
-  select id, 2, '2031-07-31', 1050.50 from public.installment_plans where description = 't_plan'$$,
+select lives_ok($$insert into public.installments (plan_id, number, due_date, amount, tax_type, reference_year, principal)
+  select id, 2, '2031-07-31', 1050.50, 'substitute_tax_balance', 2026, greatest(1050.50, 0) from public.installment_plans where description = 't_plan'$$,
   'numero diverso accettato; la somma delle rate può superare l''importo (interessi)');
-select throws_ok($$insert into public.installments (plan_id, number, due_date, amount)
-  select id, 3, '2031-08-31', 0 from public.installment_plans where description = 't_plan'$$,
+select throws_ok($$insert into public.installments (plan_id, number, due_date, amount, tax_type, reference_year, principal)
+  select id, 3, '2031-08-31', 0, 'substitute_tax_balance', 2026, greatest(0, 0) from public.installment_plans where description = 't_plan'$$,
   '23514', null, 'importo rata 0 rifiutato');
-select throws_ok($$insert into public.installments (plan_id, number, due_date, amount)
-  select id, 3, '2031-08-31', -5 from public.installment_plans where description = 't_plan'$$,
+select throws_ok($$insert into public.installments (plan_id, number, due_date, amount, tax_type, reference_year, principal)
+  select id, 3, '2031-08-31', -5, 'substitute_tax_balance', 2026, greatest(-5, 0) from public.installment_plans where description = 't_plan'$$,
   '23514', null, 'importo rata negativo rifiutato');
-select throws_ok($$insert into public.installments (plan_id, number, due_date, amount)
-  select id, 0, '2031-08-31', 5 from public.installment_plans where description = 't_plan'$$,
+select throws_ok($$insert into public.installments (plan_id, number, due_date, amount, tax_type, reference_year, principal)
+  select id, 0, '2031-08-31', 5, 'substitute_tax_balance', 2026, greatest(5, 0) from public.installment_plans where description = 't_plan'$$,
   '23514', null, 'numero rata 0 rifiutato');
-select throws_ok($$insert into public.installments (plan_id, number, due_date, amount) values (-1, 1, '2031-08-31', 5)$$,
+select throws_ok($$insert into public.installments (plan_id, number, due_date, amount, tax_type, reference_year, principal) values (-1, 1, '2031-08-31', 5, 'substitute_tax_balance', 2026, 5)$$,
   '23503', null, 'rata di una rateizzazione inesistente rifiutata');
 select throws_ok($$delete from public.installment_plans where description = 't_plan'$$,
   '23503', null, 'rateizzazione con rate non eliminabile');

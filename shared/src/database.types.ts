@@ -231,6 +231,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"insights": {
+                  Row: {
+                    "created_at": string,"month": string,"payload": NonNullable<Json>,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"month": string,"payload": NonNullable<Json>,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"month"?: string,"payload"?: NonNullable<Json>,"updated_at"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 },"macro_areas": {
                   Row: {
                     "archived": boolean,"created_at": string,"id": number,"is_professional": boolean,"name": string,"sort_order": number
@@ -430,6 +444,14 @@ isOneToOne: false
 "import_transactions":
 { Args: { "p_transactions": Json }; Returns: {
               "expense_total": number,"income_total": number,"inserted_count": number,"transfer_total": number
+            }[]
+                           },
+"ai_summary":
+{ Args: { "p_from": string,"p_to": string }; Returns: Json
+                           },
+"monthly_summary":
+{ Args: { "p_from": string,"p_to": string }; Returns: {
+              "actual": number,"budget_item": string,"budget_item_id": number,"category": string | null,"category_id": number | null,"is_closed": boolean,"is_tax": boolean,"kind": string,"macro_area": string,"macro_area_id": number,"month": number,"planned": number,"year": number
             }[]
                            },
 "reclassify_category_history":
