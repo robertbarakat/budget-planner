@@ -233,14 +233,14 @@ isOneToOne: false
                   ]
                 },"insights": {
                   Row: {
-                    "created_at": string,"month": string,"payload": NonNullable<Json>,"updated_at": string
+                    "created_at": string,"payload": NonNullable<Json>,"updated_at": string,"year": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"month": string,"payload": NonNullable<Json>,"updated_at"?: string
+                    "created_at"?: string,"payload": NonNullable<Json>,"updated_at"?: string,"year": number
                   }
                   Update: {
-                    "created_at"?: string,"month"?: string,"payload"?: NonNullable<Json>,"updated_at"?: string
+                    "created_at"?: string,"payload"?: NonNullable<Json>,"updated_at"?: string,"year"?: number
                   }
                   Relationships: [
 

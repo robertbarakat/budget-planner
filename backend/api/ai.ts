@@ -2,11 +2,11 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 
 // Funzione amministrativa esplicita: usa la chiave di servizio (aggira la RLS) ma è chiamata solo dalla routine mensile IA,
-// autenticata con AI_ROUTINE_KEY. Legge solo `ai_summary` e scrive solo la tabella `insights`; nessun'altra query.
+// autenticata con AI_ROUTINE_KEY. Legge solo `ai_summary` e la tabella `insights`, scrive solo `insights`; nessun'altra query.
 
 const MAX_BODY_BYTES = 20_000
 const MAX_RANGE_MONTHS = 36
-const MAX_ITEMS = 15
+const MAX_ITEMS = 20
 
 const sha = (v: string) => createHash('sha256').update(v).digest()
 
@@ -44,6 +44,14 @@ export async function GET(request: Request): Promise<Response> {
   const client = db()
   if (!client) return fail(500, 'Configurazione del server incompleta.')
   const url = new URL(request.url)
+  if (url.searchParams.get('saved') === '1') {
+    const { data, error } = await client.from('insights').select('year, payload, updated_at').order('year')
+    if (error) {
+      console.error('insights read failed', error.code)
+      return fail(500, 'Impossibile leggere le analisi.')
+    }
+    return Response.json({ insights: data })
+  }
   const from = url.searchParams.get('from') ?? ''
   const to = url.searchParams.get('to') ?? ''
   if (!isRealDate(from) || !isRealDate(to) || from > to) return fail(400, 'Intervallo di date non valido.')
@@ -56,30 +64,33 @@ export async function GET(request: Request): Promise<Response> {
   return Response.json(data)
 }
 
-type Item = { title: string; detail: string; area: string; monthly_saving: number | null }
-type Body = { month: string; summary: string; items: Item[] }
+type Item = { title: string; detail: string; area: string; kind: 'fixed' | 'reducible'; annual_saving: number | null }
+type Body = { year: number; summary: string; total_spent: number; items: Item[] }
 
 const isStr = (v: unknown, max: number): v is string =>
   typeof v === 'string' && v.trim().length > 0 && v.length <= max && !v.includes('\u0000')
 
+const isMoney = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max
+
 function parse(raw: unknown): Body | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
   const o = raw as Record<string, unknown>
-  if (Object.keys(o).some((k) => !['month', 'summary', 'items'].includes(k))) return null
-  if (typeof o.month !== 'string' || !isRealDate(o.month) || !o.month.endsWith('-01')) return null
-  if (!isStr(o.summary, 1000)) return null
+  if (Object.keys(o).some((k) => !['year', 'summary', 'total_spent', 'items'].includes(k))) return null
+  if (typeof o.year !== 'number' || !Number.isInteger(o.year) || o.year < 2000 || o.year > 2100) return null
+  if (!isStr(o.summary, 1500) || !isMoney(o.total_spent, 1e9)) return null
   if (!Array.isArray(o.items) || o.items.length > MAX_ITEMS) return null
   const items: Item[] = []
   for (const it of o.items) {
     if (typeof it !== 'object' || it === null || Array.isArray(it)) return null
     const r = it as Record<string, unknown>
-    if (Object.keys(r).some((k) => !['title', 'detail', 'area', 'monthly_saving'].includes(k))) return null
+    if (Object.keys(r).some((k) => !['title', 'detail', 'area', 'kind', 'annual_saving'].includes(k))) return null
     if (!isStr(r.title, 120) || !isStr(r.detail, 600) || !isStr(r.area, 80)) return null
-    const s = r.monthly_saving
-    if (s !== null && (typeof s !== 'number' || !Number.isFinite(s) || s < 0 || s > 100_000)) return null
-    items.push({ title: r.title, detail: r.detail, area: r.area, monthly_saving: s })
+    if (r.kind !== 'fixed' && r.kind !== 'reducible') return null
+    const s = r.annual_saving
+    if (s !== null && !isMoney(s, 10_000_000)) return null
+    items.push({ title: r.title, detail: r.detail, area: r.area, kind: r.kind, annual_saving: s })
   }
-  return { month: o.month, summary: o.summary, items }
+  return { year: o.year, summary: o.summary, total_spent: o.total_spent, items }
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -101,14 +112,14 @@ export async function POST(request: Request): Promise<Response> {
   const { error } = await client
     .from('insights')
     .upsert(
-      { month: body.month, payload: { summary: body.summary, items: body.items }, updated_at: new Date().toISOString() },
-      { onConflict: 'month' },
+      { year: body.year, payload: { summary: body.summary, total_spent: body.total_spent, items: body.items }, updated_at: new Date().toISOString() },
+      { onConflict: 'year' },
     )
   if (error) {
     console.error('insights upsert failed', error.code)
     return fail(500, 'Impossibile salvare i suggerimenti.')
   }
-  return Response.json({ ok: true, month: body.month }, { status: 201 })
+  return Response.json({ ok: true, year: body.year }, { status: 201 })
 }
 
 export function PUT(): Response { return fail(405, 'Metodo non consentito.', { Allow: 'GET, POST' }) }

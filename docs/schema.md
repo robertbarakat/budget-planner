@@ -131,12 +131,12 @@ Scelta (proposta dal ticket, da confermare): le scadenze con importo modificato 
 - `security invoker` (valgono le policy RLS), `search_path` vuoto; `execute` revocato a `public` e `anon`, concesso ad `authenticated`.
 - Dimensione e tempi sui dati attuali (2025-2026): circa 38.000 caratteri di JSON (circa 11.000 token), 117 serie, 45 ms.
 
-## Suggerimenti di risparmio (`insights`)
-`insights`: month (data, chiave primaria), payload (jsonb), created_at, updated_at. Una riga per mese, scritta una volta al mese dalla routine IA tramite l'endpoint `backend/api/ai.ts`.
+## Analisi IA annuale (`insights`)
+`insights`: year (smallint, chiave primaria), payload (jsonb), created_at, updated_at. Una riga per anno, scritta dalla routine IA il 2 di ogni mese (aggiorna l'anno in corso; gli anni passati si analizzano una volta sola) tramite l'endpoint `backend/api/ai.ts`.
 
-- `month` è il primo giorno del mese (`check`). `payload` è un oggetto JSON di al massimo 32 KB (`check`) con la forma `{ summary, items: [{ title, detail, area, monthly_saving }] }`; la forma è validata dall'endpoint.
+- `year` tra 2000 e 2100 (`check`). `payload` è un oggetto JSON di al massimo 32 KB (`check`) con la forma `{ summary, total_spent, items: [{ title, detail, area, kind, annual_saving }] }`; `kind` è `fixed` (spesa non comprimibile) o `reducible`; `annual_saving` è il risparmio annuo stimato o `null`. La forma è validata dall'endpoint. L'analisi usa solo la spesa reale dell'anno, mai il previsto.
 - RLS e policy `insights_owner` come le altre tabelle; `anon` senza privilegi.
-- Endpoint `api/ai.ts` (autenticato con `AI_ROUTINE_KEY`, header `Authorization: Bearer`): `GET ?from=&to=` restituisce `ai_summary` (massimo 36 mesi); `POST` salva i suggerimenti del mese con upsert. Usa la chiave di servizio ma legge solo `ai_summary` e scrive solo `insights`.
+- Endpoint `api/ai.ts` (autenticato con `AI_ROUTINE_KEY`, header `Authorization: Bearer`): `GET ?from=&to=` restituisce `ai_summary` (massimo 36 mesi); `GET ?saved=1` restituisce le analisi salvate; `POST` salva l'analisi di un anno con upsert. Usa la chiave di servizio ma legge solo `ai_summary` e `insights` e scrive solo `insights`.
 - Variabili d'ambiente (Vercel): `AI_ROUTINE_KEY` (almeno 32 caratteri), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## Parametri fiscali (BP-98)

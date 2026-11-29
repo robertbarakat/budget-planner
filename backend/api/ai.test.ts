@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const rpc = vi.fn()
 const upsert = vi.fn()
-const from = vi.fn(() => ({ upsert }))
+const order = vi.fn()
+const select = vi.fn(() => ({ order }))
+const from = vi.fn(() => ({ upsert, select }))
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ rpc, from }) }))
 
 const { DELETE, GET, PATCH, POST, PUT } = await import('./ai.ts')
@@ -15,9 +17,10 @@ const post = (body: unknown, headers: Record<string, string> = auth) =>
   POST(new Request('http://x/api/ai', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }))
 const range = '?from=2026-01-01&to=2026-12-31'
 const good = {
-  month: '2026-11-01',
+  year: 2026,
   summary: 'Riepilogo di prova.',
-  items: [{ title: 'Riduci ristoranti', detail: 'Spesa sopra la media.', area: 'Food & leisure', monthly_saving: 40 }],
+  total_spent: 12000,
+  items: [{ title: 'Riduci ristoranti', detail: 'Spesa alta.', area: 'Food & leisure', kind: 'reducible', annual_saving: 480 }],
 }
 
 beforeEach(() => {
@@ -26,6 +29,8 @@ beforeEach(() => {
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', SERVICE_KEY)
   rpc.mockReset().mockResolvedValue({ data: { months: [] }, error: null })
   upsert.mockReset().mockResolvedValue({ error: null })
+  order.mockReset().mockResolvedValue({ data: [], error: null })
+  select.mockClear()
   from.mockClear()
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
@@ -105,51 +110,80 @@ describe('GET /api/ai (riepilogo)', () => {
   })
 })
 
-describe('POST /api/ai (suggerimenti)', () => {
-  it('salva con upsert sul mese e solo sulla tabella insights', async () => {
-    const res = await post(good)
-    expect(res.status).toBe(201)
-    expect(await res.json()).toEqual({ ok: true, month: '2026-11-01' })
-    expect(from).toHaveBeenCalledTimes(1)
+describe('GET /api/ai?saved=1 (analisi salvate)', () => {
+  it('restituisce le analisi già salvate, senza toccare ai_summary', async () => {
+    order.mockResolvedValue({ data: [{ year: 2025, payload: { summary: 'x' }, updated_at: '2026-12-02T07:00:00Z' }], error: null })
+    const res = await get('?saved=1')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ insights: [{ year: 2025, payload: { summary: 'x' }, updated_at: '2026-12-02T07:00:00Z' }] })
     expect(from).toHaveBeenCalledWith('insights')
-    const [row, options] = upsert.mock.calls[0] as [Record<string, unknown>, Record<string, unknown>]
-    expect(row.month).toBe('2026-11-01')
-    expect(row.payload).toEqual({ summary: good.summary, items: good.items })
-    expect(options).toEqual({ onConflict: 'month' })
+    expect(select).toHaveBeenCalledWith('year, payload, updated_at')
     expect(rpc).not.toHaveBeenCalled()
   })
 
-  it('accetta items vuoto e monthly_saving null', async () => {
-    expect((await post({ ...good, items: [] })).status).toBe(201)
-    expect((await post({ ...good, items: [{ ...good.items[0], monthly_saving: null }] })).status).toBe(201)
+  it('senza chiave: 401', async () => {
+    expect((await get('?saved=1', {})).status).toBe(401)
+    expect(from).not.toHaveBeenCalled()
   })
 
-  const mutate = (fn: (b: typeof good & Record<string, unknown>) => void) => {
-    const b = structuredClone(good) as typeof good & Record<string, unknown>
+  it('errore del database: 500 senza dettagli', async () => {
+    order.mockResolvedValue({ data: null, error: { code: '42501', message: 'permission denied for table secret_table' } })
+    const res = await get('?saved=1')
+    expect(res.status).toBe(500)
+    expect(await res.text()).not.toContain('secret_table')
+  })
+})
+
+describe('POST /api/ai (analisi annuale)', () => {
+  it('salva con upsert sull\'anno e solo sulla tabella insights', async () => {
+    const res = await post(good)
+    expect(res.status).toBe(201)
+    expect(await res.json()).toEqual({ ok: true, year: 2026 })
+    expect(from).toHaveBeenCalledTimes(1)
+    expect(from).toHaveBeenCalledWith('insights')
+    const [row, options] = upsert.mock.calls[0] as [Record<string, unknown>, Record<string, unknown>]
+    expect(row.year).toBe(2026)
+    expect(row.payload).toEqual({ summary: good.summary, total_spent: good.total_spent, items: good.items })
+    expect(options).toEqual({ onConflict: 'year' })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('accetta items vuoto, annual_saving null e kind fixed', async () => {
+    expect((await post({ ...good, items: [] })).status).toBe(201)
+    expect((await post({ ...good, items: [{ ...good.items[0], annual_saving: null, kind: 'fixed' }] })).status).toBe(201)
+  })
+
+  const mutate = (fn: (b: Record<string, any>) => void) => {
+    const b = structuredClone(good) as Record<string, any>
     fn(b)
     return b
   }
-  const bad: Record<string, ReturnType<typeof mutate>> = {
-    'mese non primo del mese': mutate((b) => { b.month = '2026-11-15' }),
-    'mese senza giorno': mutate((b) => { b.month = '2026-11' }),
-    'mese inesistente': mutate((b) => { b.month = '2026-02-30' }),
-    'mese numerico': mutate((b) => { b.month = 20261101 as unknown as string }),
-    'summary mancante': mutate((b) => { delete (b as Partial<typeof b>).summary }),
+  const bad: Record<string, Record<string, unknown>> = {
+    'anno fuori intervallo': mutate((b) => { b.year = 1999 }),
+    'anno decimale': mutate((b) => { b.year = 2026.5 }),
+    'anno stringa': mutate((b) => { b.year = '2026' }),
+    'anno mancante': mutate((b) => { delete b.year }),
+    'summary mancante': mutate((b) => { delete b.summary }),
     'summary vuoto': mutate((b) => { b.summary = '   ' }),
-    'summary oltre 1000': mutate((b) => { b.summary = 'a'.repeat(1001) }),
-    'items non array': mutate((b) => { b.items = 'x' as unknown as typeof b.items }),
-    'oltre 15 items': mutate((b) => { b.items = Array(16).fill(good.items[0]) as typeof b.items }),
+    'summary oltre 1500': mutate((b) => { b.summary = 'a'.repeat(1501) }),
+    'total_spent negativo': mutate((b) => { b.total_spent = -1 }),
+    'total_spent stringa': mutate((b) => { b.total_spent = '1' }),
+    'total_spent mancante': mutate((b) => { delete b.total_spent }),
+    'items non array': mutate((b) => { b.items = 'x' }),
+    'oltre 20 items': mutate((b) => { b.items = Array(21).fill(good.items[0]) }),
     'campo in più in alto': mutate((b) => { b.extra = 1 }),
-    'campo in più nell\'item': mutate((b) => { (b.items[0] as Record<string, unknown>).x = 1 }),
-    'title mancante': mutate((b) => { delete (b.items[0] as Partial<(typeof b.items)[0]>).title }),
-    'title oltre 120': mutate((b) => { b.items[0]!.title = 'a'.repeat(121) }),
-    'detail oltre 600': mutate((b) => { b.items[0]!.detail = 'a'.repeat(601) }),
-    'area vuota': mutate((b) => { b.items[0]!.area = '' }),
-    'saving negativo': mutate((b) => { b.items[0]!.monthly_saving = -1 }),
-    'saving stringa': mutate((b) => { b.items[0]!.monthly_saving = '40' as unknown as number }),
-    'saving enorme': mutate((b) => { b.items[0]!.monthly_saving = 1e9 }),
-    'saving mancante': mutate((b) => { delete (b.items[0] as Partial<(typeof b.items)[0]>).monthly_saving }),
-    'item non oggetto': mutate((b) => { b.items = [5] as unknown as typeof b.items }),
+    'campo in più nell\'item': mutate((b) => { b.items[0].x = 1 }),
+    'title mancante': mutate((b) => { delete b.items[0].title }),
+    'title oltre 120': mutate((b) => { b.items[0].title = 'a'.repeat(121) }),
+    'detail oltre 600': mutate((b) => { b.items[0].detail = 'a'.repeat(601) }),
+    'area vuota': mutate((b) => { b.items[0].area = '' }),
+    'kind non valido': mutate((b) => { b.items[0].kind = 'altro' }),
+    'kind mancante': mutate((b) => { delete b.items[0].kind }),
+    'saving negativo': mutate((b) => { b.items[0].annual_saving = -1 }),
+    'saving stringa': mutate((b) => { b.items[0].annual_saving = '480' }),
+    'saving enorme': mutate((b) => { b.items[0].annual_saving = 1e9 }),
+    'saving mancante': mutate((b) => { delete b.items[0].annual_saving }),
+    'item non oggetto': mutate((b) => { b.items = [5] }),
     'carattere nullo nel testo': mutate((b) => { b.summary = 'a\u0000b' }),
   }
   it.each(Object.entries(bad))('400: %s', async (_name, body) => {
@@ -158,10 +192,10 @@ describe('POST /api/ai (suggerimenti)', () => {
   })
 
   it.each([
-    ['JSON rotto', '{"month":'],
+    ['JSON rotto', '{"year":'],
     ['corpo vuoto', ''],
     ['array', '[]'],
-    ['NaN', '{"month":"2026-11-01","summary":"a","items":[{"title":"a","detail":"b","area":"c","monthly_saving":NaN}]}'],
+    ['NaN', '{"year":2026,"summary":"a","total_spent":NaN,"items":[]}'],
   ])('400: %s', async (_name, raw) => {
     expect((await post(raw)).status).toBe(400)
     expect(upsert).not.toHaveBeenCalled()
@@ -175,7 +209,7 @@ describe('POST /api/ai (suggerimenti)', () => {
     expect(upsert).not.toHaveBeenCalled()
   })
 
-  it('testo con HTML, SQL ed emoji è salvato così com\'è (nessuna interpretazione)', async () => {
+  it('testo con HTML, SQL ed emoji è salvato così com\'è', async () => {
     const evil = "<script>alert(1)</script> '); drop table public.insights;-- 😀 è"
     expect((await post({ ...good, summary: evil })).status).toBe(201)
     const [row] = upsert.mock.calls[0] as [{ payload: { summary: string } }]
