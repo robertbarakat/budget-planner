@@ -121,15 +121,13 @@ Scelta (proposta dal ticket, da confermare): le scadenze con importo modificato 
 - `public.archive_recurrence(p_recurrence_id, p_today) returns integer`: imposta `archived = true` ed elimina le scadenze future non modificate (con le righe di budget); le passate e le modificate a mano restano con le loro righe. Restituisce quante ne ha eliminate.
 - `security invoker`, `search_path` vuoto; `execute` revocato a `public` e `anon`, concesso ad `authenticated`.
 
-### `monthly_summary` e `ai_summary` (analisi dei risparmi con IA)
-`public.monthly_summary(p_from date, p_to date)` restituisce una riga per mese, voce e categoria con `actual` (reale) e `planned` (previsto), più `kind`, `is_tax` (voce fiscale) e `is_closed` (mese chiuso). `public.ai_summary(p_from date, p_to date)` restituisce lo stesso riepilogo in JSON compatto: macro-area -> voce -> categoria, con le serie mensili `actual` e `planned` allineate all'elenco `months`.
+### `monthly_summary` (base del contesto per l'IA)
+`public.monthly_summary(p_from date, p_to date)` restituisce una riga per mese, voce e categoria con `actual` (reale) e `planned` (previsto), più `kind`, `is_tax` (voce fiscale) e `is_closed` (mese chiuso). La usa `ai_context`. La vecchia `ai_summary` (stesso riepilogo in JSON per macro-area) è stata eliminata (nessuno la usava).
 
 - **Direzione naturale**: per una voce di spesa un'uscita conta + e un rimborso (entrata sulla stessa voce) conta -; per una voce di entrata il contrario. I trasferimenti non compaiono.
 - **Periodo**: usare mesi interi. Con un mese a metà il reale conta solo i giorni nell'intervallo, mentre il previsto è quello dell'intero mese. Estremi invertiti o nulli: errore `22023`.
-- **Categoria**: la riga ha la categoria del movimento o della riga di budget; se manca, `category` è `null` (nel JSON "(senza categoria)"). Categorie senza importi nel periodo non compaiono.
-- **Nessun dato personale**: solo nomi di macro-aree, voci e categorie e importi; mai descrizioni, conti o IBAN.
+- **Categoria**: la riga ha la categoria del movimento o della riga di budget; se manca, `category` è `null`.
 - `security invoker` (valgono le policy RLS), `search_path` vuoto; `execute` revocato a `public` e `anon`, concesso ad `authenticated`.
-- Dimensione e tempi sui dati attuali (2025-2026): circa 38.000 caratteri di JSON (circa 11.000 token), 117 serie, 45 ms.
 
 ### `ai_context` (contesto per il consulente IA)
 `public.ai_context(p_today date default null) returns jsonb`: sola lettura (`stable`, `security invoker`, `search_path` vuoto; `execute` revocato a `public` e `anon`, concesso ad `authenticated`). Riusa `monthly_summary`. Un unico JSON sotto i 45.000 caratteri (se lo supera riduce prima le note per voce, poi i movimenti grandi: `detail_level` 0, 1 o 2). I campi a zero, nulli o vuoti non si mandano: un campo assente vale 0, falso o vuoto (`jsonb_strip_nulls`).
@@ -142,7 +140,6 @@ Scelta (proposta dal ticket, da confermare): le scadenze con importo modificato 
 - **`recurrences`**: ricorrenze non archiviate e non scadute, con prossima scadenza, residuo (numero e importo delle scadenze non ancora registrate da oggi), ultima scadenza, `open_ended` se senza `end_date`.
 - **`fiscal`**: parametri dell'anno, incassi professionali (reale, proiezione, anni prima), scadenze F24 ancora da pagare (`f24_unpaid`, da gennaio dell'anno a dicembre dell'anno dopo, max 30) e un totale di quelle già pagate (`f24_paid`: numero e importo), rateizzazioni con rate residue.
 - **`cash`**: saldo iniziale dell'anno, cassa a fine ultimo mese chiuso (iniziale + flussi reali), flusso previsto dei mesi aperti, cassa prevista a fine anno.
-- `ai_summary` resta nel database ma non è più usata dall'endpoint.
 
 ## Analisi IA mensile (`insights`)
 `insights`: month (date, chiave primaria, primo giorno del mese analizzato), payload (jsonb), memory (jsonb, default `{}`), created_at, updated_at. Una riga per mese analizzato (l'ultimo mese chiuso), scritta dalla routine IA il 2 di ogni mese tramite l'endpoint `backend/api/ai.ts`. La chiave è passata da `year` a `month` (la migrazione si ferma se la tabella contiene righe).

@@ -444,9 +444,6 @@ isOneToOne: false
             "ai_context":
 { Args: { "p_today"?: string }; Returns: Json
                            },
-"ai_summary":
-{ Args: { "p_from": string,"p_to": string }; Returns: Json
-                           },
 "apply_recurrence":
 { Args: { "p_due_dates": (string)[],"p_recurrence_id": number }; Returns: number
                            },

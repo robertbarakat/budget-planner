@@ -1,4 +1,4 @@
--- Riepilogo per l'analisi con IA: reale, previsto, rimborsi, trasferimenti, categorie mancanti e permessi.
+-- Riepilogo mensile `monthly_summary` (usato da `ai_context`): reale, previsto, rimborsi, trasferimenti, categorie mancanti e permessi.
 -- Esegui con `npx supabase test db`, da database/. Tutto gira in una transazione annullata a fine file.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -41,20 +41,10 @@ select is((select count(*)::int from public.monthly_summary('2026-03-01', '2026-
 select is((select count(*)::int from public.monthly_summary('2026-04-01', '2026-04-30') where macro_area = 't_casa'), 0,
   'un mese senza dati non produce righe');
 
-select is(jsonb_array_length(public.ai_summary('2026-01-01', '2026-03-31')->'months'), 3, 'ai_summary: tre mesi nel periodo');
-select is((select jsonb_array_length(ca->'actual') from jsonb_array_elements(public.ai_summary('2026-01-01', '2026-03-31')->'macro_areas') ma,
-            jsonb_array_elements(ma->'items') it, jsonb_array_elements(it->'categories') ca where it->>'name' = 't_ricavo' limit 1), 3,
-  'ai_summary: le serie sono allineate ai mesi');
-select is((select (ca->'actual'->>2)::numeric from jsonb_array_elements(public.ai_summary('2026-01-01', '2026-03-31')->'macro_areas') ma,
-            jsonb_array_elements(ma->'items') it, jsonb_array_elements(it->'categories') ca where it->>'name' = 't_ricavo' limit 1), 500::numeric,
-  'ai_summary: importo di marzo nella terza posizione');
-
 select throws_ok($$select * from public.monthly_summary('2026-12-31', '2026-01-01')$$, '22023', null, 'intervallo invertito rifiutato');
-select throws_ok($$select public.ai_summary(null, '2026-01-01')$$, '22023', null, 'estremo nullo rifiutato');
-
-select ok(not has_function_privilege('anon', 'public.ai_summary(date,date)', 'execute'), 'anon non può eseguire ai_summary');
 select ok(not has_function_privilege('anon', 'public.monthly_summary(date,date)', 'execute'), 'anon non può eseguire monthly_summary');
-select ok(has_function_privilege('authenticated', 'public.ai_summary(date,date)', 'execute'), 'authenticated può eseguire ai_summary');
+
+select ok(has_function_privilege('authenticated', 'public.monthly_summary(date,date)', 'execute'), 'authenticated può eseguire monthly_summary');
 
 select * from finish();
 rollback;
