@@ -12,7 +12,7 @@ Colonne, firme ed errori: `docs/schema.md`. Regole fiscali e viste: `docs/specif
 flowchart LR
   U[Utente] --> FE[Frontend PWA<br/>Vercel]
   FE -->|chiave pubblica + RLS<br/>tabelle e RPC| DB[(Supabase Postgres<br/>RLS, trigger, pg_cron)]
-  R[Routine IA<br/>disattivata] -->|Bearer AI_ROUTINE_KEY| API["/api/ai<br/>Vercel"]
+  R[Routine IA<br/>mensile, attiva] -->|Bearer AI_ROUTINE_KEY<br/>aggiunto dalla rete| API["/api/ai<br/>Vercel"]
   API -->|service role key| DB
   CRON[pg_cron 00:05 UTC] --> DB
   SH[shared/<br/>calcoli puri] -.usato da.-> FE
@@ -144,7 +144,7 @@ Rotte (`frontend/src/paths.ts`): `/`, `/login`, `/transactions[/new|/:id/edit]`,
 3. Calendario: `f24_deadlines` si crea/aggiorna dal calcolo (non tocca scadenze pagate né con importo manuale).
 4. "Pago": `PayF24Dialog` crea un movimento in `transactions` e lo collega con `f24_deadlines.transaction_id`.
 
-**Routine IA** (disattivata)
+**Routine IA** (attiva, il 2 di ogni mese alle 07:00 UTC)
 1. GET `/api/ai` -> `ai_context` + memoria dell'analisi precedente.
 2. La routine produce l'analisi (testo in `docs/routine-ia.md`).
 3. POST `/api/ai` -> validazione e upsert in `insights` per mese (`YYYY-MM` = ultimo mese chiuso).
@@ -158,8 +158,7 @@ Rotte (`frontend/src/paths.ts`): `/`, `/login`, `/transactions[/new|/:id/edit]`,
 - Un solo DB per preview e produzione: ogni migrazione applicata vale subito per la produzione.
 - Nessuna modifica al DB vero, commit, push, deploy o migrazione senza autorizzazione dell'utente.
 
-## 8. In corso / non implementato
-- Routine IA (`trig_01XRczXdkpvehpAGPwXgjwez`): disattivata, mai eseguita davvero; prevista il giorno 2 di ogni mese.
+## 8. Non implementato
 - Export Google Sheets: non implementato (esistono solo `GOOGLE_SERVICE_ACCOUNT_JSON` e `GOOGLE_SHEET_ID` in `.env.example`).
 - Cron di Vercel: non implementato (`vercel.json` non ha `crons`; `CRON_SECRET` in `.env.example` è "non ancora usato"). L'unico job è il `pg_cron` nel DB.
 - Offline: parziale. Il service worker mette in cache solo la shell e non tocca Supabase né `/api/`; `OfflineBanner` avvisa che offline si può consultare ma non salvare. Nessuna coda di scritture né cache dei dati.

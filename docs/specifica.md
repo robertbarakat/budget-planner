@@ -159,7 +159,7 @@ Non ci sono decisioni aperte che blocchino l'avvio.
 5. Previsione e driver ricavi. **Fatto** (nel modello della sezione 6).
 6. Viste, ricorrenze, modulo fiscale (parametri, F24, rateizzazioni). **Fatto.**
 7. Import storico. **Fatto** (14/11/2026).
-8. Analisi IA (sezione 12). **Fatto**; la routine cloud è disattivata.
+8. Analisi IA (sezione 12). **Fatto**; la routine cloud mensile è attiva.
 9. Export su Google Sheets. **Da fare.**
 10. PWA, offline, deploy. Deploy su Vercel e PWA **fatti**; offline **da valutare**.
 
@@ -168,4 +168,4 @@ Non ci sono decisioni aperte che blocchino l'avvio.
 - Dati in ingresso: la funzione DB `ai_context(oggi)` (JSON con reale, previsto, anni precedenti, categorie, ricorrenze, fiscale, cassa).
 - Endpoint `/api/ai` (Vercel, chiave `AI_ROUTINE_KEY`): legge contesto e analisi, salva una nuova analisi con validazione rigida.
 - Pagina **Analisi IA** (`/cash-flow/ai-analysis`): mostra l'ultima analisi, leggendo `insights` direttamente da Supabase.
-- La routine cloud mensile (prevista il 2 di ogni mese) è **disattivata** e non è mai stata eseguita. Testo e dettagli in `docs/routine-ia.md`.
+- La routine cloud mensile (prevista il 2 di ogni mese) è **attiva** (ultima esecuzione riuscita il 02/12/2026). Testo e dettagli in `docs/routine-ia.md`.
