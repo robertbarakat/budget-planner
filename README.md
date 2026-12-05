@@ -4,11 +4,11 @@ Gestionale personale per P.IVA forfettaria: budget annuo previsto e consuntivo r
 
 | Cartella | Contenuto | README |
 |---|---|---|
-| `frontend/` | React + Vite + TypeScript, CSS puro | |
+| `frontend/` | React + Vite + TypeScript, CSS puro | [frontend/README.md](frontend/README.md) |
 | `backend/` | funzioni Node su Vercel | [backend/README.md](backend/README.md) |
 | `database/` | Supabase (Postgres), migrazioni in `database/supabase/migrations` | [database/README.md](database/README.md) |
 | `shared/` | tipi e calcoli comuni, testati con Vitest | [shared/README.md](shared/README.md) |
-| `docs/` | specifica, mockup, convenzioni | [docs/README.md](docs/README.md) |
+| `docs/` | architettura, schema, specifica, mockup | [docs/README.md](docs/README.md) · [architettura](docs/architettura.md) |
 
 ## Requisiti
 - Node.js 22 o superiore (con npm)
@@ -42,7 +42,7 @@ npm run dev      # http://localhost:5173
 cd backend
 npm install
 ```
-Per ora c'è solo `GET /api/health` (`backend/api/health.ts`), coperta da test. Per provarla in locale come funzione Vercel, dalla radice: `npx vercel dev` (richiede `vercel login`).
+Endpoint, variabili e prova in locale: [backend/README.md](backend/README.md).
 
 ### 4. Supabase locale (opzionale, serve Docker acceso)
 ```bash
@@ -59,18 +59,15 @@ Ogni cartella ha i suoi script; la CI (`.github/workflows/ci.yml`) li esegue per
 |---|---|---|---|
 | `shared/` | `npm run lint` | `npm test` | `npm run build` (controllo dei tipi) |
 | `backend/` | `npm run lint` | `npm test` | `npm run build` (controllo dei tipi) |
-| `frontend/` | `npm run lint` | non ancora presente | `npm run build` |
+| `frontend/` | `npm run lint` | `npm test` (Vitest) | `npm run build` |
 
 Il lint usa Oxlint con `--deny-warnings`: anche un warning fa fallire.
 
 ## Convenzioni
-- Un ticket Jira (progetto BP, barakarob.atlassian.net) per ogni lavoro. Come si scrivono: [docs/jira.md](docs/jira.md).
-- **Branch**: `BP-12-descrizione-breve`, uno per ticket.
-- **Commit**: iniziano con la chiave, es. `BP-12: aggiunge tabella transactions`.
-- Un ticket si chiude solo con lint, test e build passati e i criteri di accettazione verificati.
-- Flusso: branch per ticket → merge su `main` (squash) → push. Vercel pubblica da `main` (produzione), ogni altro branch ha una preview.
+- Ogni modifica (file, DB, commit, push, deploy) solo con autorizzazione esplicita.
+- Flusso git: a lint, test e build passati, commit su `main` con messaggio descrittivo in italiano; push solo se autorizzato. Vercel pubblica da `main` (produzione), ogni altro branch ha una preview.
 - Regole fiscali: vanno confermate dal commercialista.
 - Nessun segreto nel repo: file `.env` ignorati, solo `.env.example` è versionato.
 
 ## Per lavorare con Claude Code
-Leggi `CLAUDE.md` e `docs/specifica.md`. Comandi disponibili: `/epic` (backlog Jira di un epic), `/ticket` (un ticket dall'inizio alla fine) e `/lavora` (più ticket in sequenza, per etichetta o epic).
+Leggi `CLAUDE.md`, `docs/architettura.md` e `docs/specifica.md`.

@@ -103,46 +103,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"client_rates": {
-                  Row: {
-                    "client_id": number,"created_at": string,"daily_rate": number,"id": number,"valid_from_month": number,"valid_from_year": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "client_id": number,"created_at"?: string,"daily_rate": number,"id"?: never,"valid_from_month": number,"valid_from_year": number
-                  }
-                  Update: {
-                    "client_id"?: number,"created_at"?: string,"daily_rate"?: number,"id"?: never,"valid_from_month"?: number,"valid_from_year"?: number
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "client_rates_client_id_fkey"
-      columns: ["client_id"]
-isOneToOne: false
-      referencedRelation: "clients"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"clients": {
-                  Row: {
-                    "archived": boolean,"budget_item_id": number,"collection_delay_months": number,"created_at": string,"id": number,"name": string,"sort_order": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "archived"?: boolean,"budget_item_id": number,"collection_delay_months"?: number,"created_at"?: string,"id"?: never,"name": string,"sort_order"?: number
-                  }
-                  Update: {
-                    "archived"?: boolean,"budget_item_id"?: number,"collection_delay_months"?: number,"created_at"?: string,"id"?: never,"name"?: string,"sort_order"?: number
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "clients_budget_item_id_fkey"
-      columns: ["budget_item_id"]
-isOneToOne: false
-      referencedRelation: "budget_items"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"closed_months": {
                   Row: {
                     "closed_at": string,"id": number,"month": number,"year": number
@@ -415,26 +375,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"worked_days": {
-                  Row: {
-                    "client_id": number,"created_at": string,"days": number,"id": number,"month": number,"year": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "client_id": number,"created_at"?: string,"days": number,"id"?: never,"month": number,"year": number
-                  }
-                  Update: {
-                    "client_id"?: number,"created_at"?: string,"days"?: number,"id"?: never,"month"?: number,"year"?: number
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "worked_days_client_id_fkey"
-      columns: ["client_id"]
-isOneToOne: false
-      referencedRelation: "clients"
-      referencedColumns: ["id"]
-    }
-                  ]
                 }
           }
           Views: {
@@ -470,11 +410,6 @@ isOneToOne: false
                            },
 "register_due_recurrence_transactions":
 { Args: { "p_today": string }; Returns: number
-                           },
-"replace_revenue_driver_entries":
-{ Args: { "p_entries": Json,"p_from_month": number,"p_from_year": number,"p_to_month": number,"p_to_year": number }; Returns: {
-              "deleted_count": number,"inserted_count": number
-            }[]
                            },
 "replace_tax_entries":
 { Args: { "p_entries": Json,"p_from_month": number,"p_from_year": number,"p_to_month": number,"p_to_year": number }; Returns: {

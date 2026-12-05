@@ -28,9 +28,6 @@ export const queryKeys = {
   },
   revenue: {
     all: ['revenue'] as const,
-    clients: ['revenue', 'clients'] as const,
-    rates: ['revenue', 'client_rates'] as const,
-    workedDays: ['revenue', 'worked_days'] as const,
     forecasts: ['revenue', 'forecasts'] as const,
   },
   tax: {

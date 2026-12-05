@@ -130,7 +130,7 @@ export class ArchivableService<T extends ArchivableTable> extends BaseService<T>
 }
 
 /** Tabelle con le colonne `archived` e `sort_order`. */
-export type ArchivableTable = 'macro_areas' | 'budget_items' | 'categories' | 'accounts' | 'clients'
+export type ArchivableTable = 'macro_areas' | 'budget_items' | 'categories' | 'accounts'
 
 export interface QueryResult<D> {
   data: D | null

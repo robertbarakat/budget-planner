@@ -1,32 +1,48 @@
-# React + TypeScript + Vite
+# Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+PWA React 19 + Vite + TypeScript (React Query, Jotai, Radix UI, React Router, Chart.js, CSS puro con token). Parla solo con Supabase tramite `@supabase/supabase-js`; i tipi e i calcoli puri vengono da `shared/` (`budget-planner-shared`). Regole di lavoro: `CLAUDE.md` di questa cartella.
 
-Currently, two official plugins are available:
+## Comandi (da `frontend/`)
+- `npm run dev`: server di sviluppo su `http://localhost:5173` (in `.claude/launch.json`: `--port 5173 --strictPort`).
+- `npm run lint`: Oxlint con `--deny-warnings`.
+- `npm test`: Vitest (jsdom), 70 file e 445 test. I test non toccano mai Supabase: `vite.config.ts` imposta un indirizzo locale inesistente e una chiave finta.
+- `npm run build`: `tsc -b && vite build`, output in `dist/`. Un plugin scrive un id di build in `dist/sw.js` (rilevamento nuova versione).
+- `npm run preview`: serve `dist/`.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Variabili
+`VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (pubbliche; modello in `.env.example` alla radice), lette da `src/api/env.ts`. `frontend/.env.local` punta al **DB vero**: per provare in locale usa Supabase locale (`http://127.0.0.1:54321`, da `database/`) con un utente di prova, passando le variabili nel comando, per esempio `VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... npm run dev`. Mai l'utente vero, mai scritture sul DB vero.
 
-## React Compiler
+## Cartelle (`src/`)
+- `api/`: livello dati. Un servizio per area (`*.service.ts`) e gli hook React Query (`*.queries.ts`); `supabase.ts`, `env.ts`, `base-service.ts` (CRUD generico, `ArchivableService`), `query-keys.ts`, `query-client.ts`, `api-error.ts` (`AppError` in italiano), `month-range.ts`, `year-data.queries.ts` (`useYearData`: righe di budget, movimenti, mesi chiusi e saldi iniziali di un anno).
+- `pages/`: una pagina per rotta, `pages/settings/` per le impostazioni; hook di composizione `use-year-inputs.ts`, `use-tax-summary.ts`, `use-transaction-form-options.ts`.
+- `components/`: componenti condivisi (ognuno con il suo `.css`), navigazione in `nav-items.ts`.
+- `lib/`: funzioni pure della UI (formattazione, periodi, griglia budget, flusso di cassa, riepilogo fiscale, prefill scadenze, `analysis-payload.ts`).
+- `styles/`: `tokens.css` (token), `base.css` (reset), `breakpoints.ts` (allineato ai token da un test).
+- `paths.ts` (indirizzi), `routes.tsx` (unico file delle rotte), `public/` (manifest, icone, `sw.js`).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Mappa: rotta, pagina, dati
+Tutte le rotte tranne `/login` stanno dietro `RequireAuth`. Gli hook sono in `src/api/<area>.queries.ts`; "classificazione" = `macro_areas`, `budget_items`, `categories`.
 
-## Expanding the Oxlint configuration
+| Rotta | Pagina | Hook / dati | Tabelle e RPC |
+|---|---|---|---|
+| `/login` | `LoginPage` | `useSession` (`AuthService`) | Supabase Auth |
+| `/` | `HomePage` | `useYearData` (via `useYearInputs`), classificazione, `useAccounts`; `CurrentBalances`, `RecentTransactions`, `UpcomingDues` (ricorrenze, `useF24Deadlines`) | `budget_entries`, `transactions`, `closed_months`, `opening_balances`, `accounts`, classificazione, `recurrence_occurrences`, `recurrences`, `f24_deadlines` |
+| `/transactions` | `TransactionsPage` | `useTransactions`, `useDeleteTransaction`, `useAccounts`, `useCategories` | `transactions`, `accounts`, `categories` |
+| `/transactions/new` | `NewTransactionPage` | `useCreateTransaction`, `useLinkDeadlineToTransaction`, opzioni del form | `transactions`, `f24_deadlines` (collegamento F24), `accounts`, classificazione |
+| `/transactions/:id/edit` | `EditTransactionPage` | `useTransaction`, `useUpdateTransaction` | `transactions` |
+| `/cash-flow` | `CashFlowPage` | `useYearData` (via `useYearInputs`), `useCategories`; `MonthCloseDialog` con `useCloseMonth`/`useReopenMonth` | `budget_entries`, `transactions`, `closed_months`, `opening_balances`, classificazione. Chiudere un mese fa eliminare dal trigger DB le `revenue_forecasts` incassate in quel mese |
+| `/cash-flow/statistics` | `StatisticsPage` | `useYearTransactions`, `useAccounts`, classificazione | `transactions`, `accounts`, classificazione |
+| `/cash-flow/ai-analysis` | `AiAnalysisPage` | `useInsights` (`InsightsService`) | `insights`, letta **direttamente da Supabase** (RLS, utente autenticato): non passa da `/api/ai`. `lib/analysis-payload.ts` valida il payload |
+| `/budget` | `BudgetPage` | `useYearData`, `useBudgetEntries`, `useSetManualBudgetAmount`, classificazione (`useReorderMacroAreas`) | `budget_entries` (righe manuali), `closed_months`, `transactions`, `opening_balances`, classificazione |
+| `/tax` | `TaxPage` | `useTaxSummary` (parametri, piani e rate, scadenze F24, `useYearData`, classificazione) | `tax_parameters`, `installment_plans`, `installments`, `f24_deadlines`, `budget_entries`, `transactions`, classificazione |
+| `/tax/f24` | `F24Page` | `useTaxSummary`, `useSyncF24Deadlines`, `useApplyTaxEntries`, `useLinkDeadlineToTransaction`, `useBudgetEntries({source:'tax'})`, `useYearTransactions`; `PayF24Dialog` (anche `useCreateTransaction`) | `f24_deadlines`, `budget_entries`, `transactions`, `installments`, `installment_plans`, `closed_months`; RPC `replace_tax_entries` |
+| `/tax/installments` | `InstallmentsPage` | `useInstallmentPlans`, `useAllInstallments`, `useInstallmentLines`, `useF24Deadlines`, `useUpdateInstallmentPlan`; `InstallmentPlanFormDialog` (`useCreateInstallmentPlanFromSchedule`, `useRebuildInstallmentPlan`) | `installment_plans`, `installments`, `installment_lines`, `f24_deadlines` |
+| `/tax/parameters` | `TaxParametersPage` | `useTaxParameters`, `useTaxParametersList`, `useSaveTaxParameters` | `tax_parameters` |
+| `/settings` | `SettingsPage` | indice delle impostazioni | nessuna |
+| `/settings/structure` | `StructurePage` | CRUD e archiviazione di macro-aree, voci, categorie | `macro_areas`, `budget_items`, `categories` |
+| `/settings/accounts` | `AccountsSettingsPage` | `useAccounts` e CRUD, `OpeningBalances`, `useCarryOverOpeningBalance` | `accounts`, `opening_balances`, `transactions` (conti in uso) |
+| `/settings/recurrences` | `RecurrencesSettingsPage` | `useRecurrences`, `useCreateRecurrenceWithOccurrences`, `useUpdateRecurrenceWithOccurrences`, `useChangeOccurrenceAmount`, `useArchiveRecurrence`, `useRegenerateOccurrences` | `recurrences`, `recurrence_occurrences`; RPC `apply_recurrence`, `regenerate_recurrence_occurrences`, `archive_recurrence` |
+| `/settings/clients` | `ClientsSettingsPage` | `useRevenueForecasts`, `useCreateRevenueForecast`, `useDeleteRevenueForecast`, classificazione | `revenue_forecasts` (+ trigger DB che ricalcola le righe `revenue_driver`), `budget_items`, `macro_areas`. I "clienti" sono le voci della macro-area professionale |
+| `*` | `NotFoundPage` | nessuno | nessuna |
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Servizio con RPC non usata da nessuna pagina: `reclassify_category_history` (`ClassificationService`, hook `useReclassifyCategoryHistory`, `useCountHistoryToReclassify`, `useMoveCategoryToBudgetItem`; i componenti `MoveDialog` e `ReclassifyHistoryDialog` esistono ma nessuna pagina li monta).

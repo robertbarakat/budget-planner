@@ -1,8 +1,10 @@
 # Routine IA: consulente del budget
 
-Testo da dare alla routine cloud `trig_01XRczXdkpvehpAGPwXgjwez` (resta disattivata finché l'utente non dice di accenderla).
-Primo giro con Opus, letto dall'utente; poi mensile (il giorno 2) con Sonnet, solo dopo l'OK.
-Segnaposto da sostituire nella routine: `<URL_APP>` (dominio di produzione) e la chiave `AI_ROUTINE_KEY` (secret di rete della routine, mai scritta qui).
+## Stato
+- Routine cloud `trig_01XRczXdkpvehpAGPwXgjwez`: **disattivata**, mai eseguita davvero. Prevista il giorno 2 di ogni mese (primo giro con Opus letto dall'utente, poi Sonnet).
+- Per attivarla: sostituire nel testo `<URL_APP>` con il dominio di produzione; dare alla routine la chiave `AI_ROUTINE_KEY` (secret di rete, mai scritta qui; stessa impostata su Vercel); verificare un giro manuale; poi l'utente la accende.
+- Endpoint, auth e limiti: `backend/README.md` (`/api/ai`).
+- I limiti di testo della routine (`summary` e `memory.summary` 1500, `detail` 600) sono volutamente più stretti di quelli dell'endpoint (3000 e 1500): non è un errore.
 
 ---
 

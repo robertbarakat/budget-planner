@@ -1,20 +1,21 @@
 # Shared
 
-Tipi condivisi e funzioni pure di calcolo, usate da frontend e backend.
+Tipi condivisi e funzioni pure di calcolo, usate da frontend e backend. Comandi, elenco funzioni e uso sono in `README.md`.
 
 ## Regole
-- Solo funzioni pure: nessun I/O, nessun accesso a rete, DB o data corrente (la data si passa come argomento).
-- Nessuna dipendenza da frontend/ o backend/.
-- Ogni funzione ha test Vitest, inclusi casi limite (anno senza incassi, rateizzazione, arrotondamenti).
-- Calcoli in centesimi interi per evitare errori di virgola mobile; formattazione solo ai bordi.
-- Parametri fiscali per anno (coefficiente, aliquote, scadenze) passati come argomento, mai costanti nel codice.
-- Tipi del DB generati da Supabase: non scriverli a mano.
+- Solo funzioni pure: nessun I/O, rete, DB né data corrente (la data si passa come argomento).
+- Nessuna dipendenza da `frontend/` o `backend/`.
+- Ogni funzione ha test Vitest, con casi limite (anno senza incassi, rateizzazione, arrotondamenti).
+- Importi in centesimi interi; arrotondamento half up (`percentOfCents`); formattazione solo ai bordi.
+- Parametri fiscali per anno (coefficiente, aliquote, percentuali e date degli acconti) passati come argomento, mai costanti nel codice.
+- Tipi del DB generati da Supabase (`npm run gen:types`), mai scritti a mano.
+- Prima di dichiarare finito: lint, test e build.
 
-## Modulo fiscale (forfettario)
-- Base imponibile = incassi x coefficiente di redditività (67%).
-- INPS Gestione Separata: 26,07% sulla base (24% con altra copertura). Fonte: circolare INPS n. 8 del 3 febbraio 2026.
-- Imposta sostitutiva: 15% (5% start-up) su (base - contributi versati nell'anno, principio di cassa).
-- Acconti, saldo e rateizzazioni (rate con interessi) producono il calendario F24, che alimenta la riga "Imposte" del budget.
-- Percentuali, importi e date degli acconti sono parametri per anno, presi dall'F24 del commercialista: mai costanti nel codice.
-- I contributi versati nell'anno sono deducibili anche se pagati a rate (indicazione dell'autore), parametro modificabile.
-- Per ogni altra regola incerta, indica la fonte o scrivi che manca. Il commercialista resta la verifica finale.
+## Regole fiscali implementate (forfettario)
+Fonte e dettagli in `docs/specifica.md`, sezione 7. Il commercialista resta la verifica finale.
+- Base imponibile = incassi professionali x coefficiente (`taxable-base`); INPS dovuta = base arrotondata x aliquota. "Dovuta" non è una deduzione.
+- Imposta sostitutiva = aliquota x (base − INPS versata nell'anno), mai sotto zero; conta la data di pagamento, non l'anno di riferimento (`substitute-tax`). Le rate INPS sono dedotte solo se `deductInstalments` è vero.
+- Acconti = base dell'acconto x percentuale, saldo = dovuto − acconti pagati (o previsti); nessun acconto nel primo anno di attività; l'eccedenza è `creditCents` (`advances-balance`). La base di ogni acconto la passa il chiamante (metodo provvisorio: incassi dal 1° gennaio alla scadenza).
+- Calendario F24: stesso anno di riferimento, tipo e data si sommano; le rate non si fondono con nulla; importi zero esclusi (`f24-calendar`).
+- Rateizzazione: interessi = somma rate − importo rateizzato (`installment-plan`).
+- Regola incerta: indica la fonte o scrivi che manca.

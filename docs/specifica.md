@@ -1,6 +1,6 @@
 # Specifica – Budget Planner
 
-Stato: versione iniziale, da aggiornare quando una decisione cambia. Le decisioni prese sono nella sezione 10.
+Stato: aggiornata al 05/12/2026, da aggiornare quando una decisione cambia. Le decisioni prese sono nella sezione 10.
 
 ## 1. Obiettivo
 Gestionale personale per un libero professionista in regime forfettario (P.IVA). Tiene insieme:
@@ -15,11 +15,11 @@ Un solo utente. Web app PWA usata da telefono (inserimento rapido) e desktop (an
 - Monorepo GitHub `budget-planner`: frontend/, backend/, database/, shared/, docs/.
 - Frontend: React + Vite + TypeScript, Oxlint, CSS puro con custom properties (niente SCSS). Lo scrive Claude per intero (decisione dell'autore, 2026-11-08). Librerie: React Query (dati dal server e cache), Jotai (stato locale), Radix UI (componenti accessibili senza stile). Niente Axios.
 - Database e autenticazione: Supabase (Postgres, row level security, utente unico). Migrazioni in database/supabase/migrations.
-- Backend: funzioni Node su Vercel; cron di Vercel per l'export settimanale.
+- Backend: funzioni Node su Vercel (`/api/health`, `/api/ai`). Il cron di Vercel per l'export settimanale è previsto ma non ancora implementato.
 - Calcoli (fiscale, previsioni) in funzioni pure in shared/, testate con Vitest.
-- Gestione lavoro: Jira (barakarob.atlassian.net). Documentazione nel repo (docs/), non su Confluence.
+- Gestione lavoro: Jira non si usa più (niente ticket né chiavi nei commit); le chiavi `BP-n` citate più sotto sono storiche. Documentazione nel repo (docs/), non su Confluence.
 - Solo online all'inizio. L'uso offline (coda di inserimenti sul telefono) non è un requisito iniziale: si valuta a fine progetto (epic 11).
-- Export su Google Sheets: unidirezionale DB -> Sheet, fase finale. L'app non legge dal foglio.
+- Export su Google Sheets: unidirezionale DB -> Sheet, fase finale. L'app non legge dal foglio. Non ancora implementato.
 
 ### Glossario italiano -> inglese (nomi nel codice)
 | Italiano | Inglese | Note |
@@ -75,28 +75,17 @@ Flag per mese. Mese **chiuso**: le viste mostrano il reale. Mese **aperto** (cor
 Schermate di riferimento in `docs/mockups/`. I dati nei mockup sono illustrativi; i colori, i font e le spaziature sono quelli da riprendere.
 
 ## 6. Previsione dei ricavi (driver)
-Tutto parametrabile dall'app: nessun cliente, tariffa o ritardo è scritto nel codice.
+Tutto parametrabile dall'app: nessun cliente o tariffa è scritto nel codice.
 
-### Parametri
-- **Clienti**: anagrafica gestibile (aggiungere, rinominare, archiviare). Ogni cliente ha un **ritardo d'incasso** in mesi (modificabile).
-- **Tariffa giornaliera** per cliente, con **periodo di validità** (da mese / a mese): una tariffa può cambiare nel tempo (es. Bit2Win passa da 300 a 280) e i mesi passati mantengono la tariffa di allora.
-- **Giorni lavorati previsti** per cliente e mese, inseriti dall'utente (anche su più anni in anticipo) e modificabili in qualsiasi momento.
+### Modello
+- I **clienti** sono le voci di budget della macro-area professionale (`macro_areas.is_professional`), gestite in Impostazioni > Clienti. Non esiste più un'anagrafica clienti separata, né ritardo d'incasso, né tariffe con validità, né giorni lavorati per mese (tabelle `clients`, `client_rates`, `worked_days` eliminate il 05/12/2026).
+- Ogni **previsione** (`revenue_forecasts`) è: voce, mese di **competenza** (`work_year`/`work_month`), giorni (0 < giorni <= 31), tariffa giornaliera, mese di **incasso** (`collection_year`/`collection_month`) scelto dall'utente.
+- Ricavo della previsione = giorni x tariffa, e finisce nel mese di incasso scelto (anche di un altro anno).
 
 ### Calcolo
-- Ricavo maturato nel mese M = giorni lavorati di M x tariffa valida in M, per cliente.
-- Incasso previsto = ricavo maturato, spostato in avanti del ritardo del cliente: cade nel mese M + ritardo. Se cade in un altro anno, finisce nel budget di quell'anno (es. il "Riporto su 2027" del foglio).
-- Il driver genera righe di budget con origine `revenue_driver`, una per cliente e mese di incasso.
-- Cambiando giorni, tariffa o ritardo, le righe `revenue_driver` si rigenerano solo per i mesi **non chiusi**. I mesi chiusi non si toccano.
-- Quando arriva l'incasso reale, si registra come entrata collegata al cliente: l'app confronta incasso previsto e reale per cliente.
-
-### Dati di partenza (dal foglio "Budget 2026", confermati dall'autore)
-| Cliente | Tariffa giornaliera | Ritardo d'incasso |
-|---|---|---|
-| OneBlade | 250 | 2 mesi |
-| GDS | 250 | 1 mese |
-| Bit2Win | 300, poi 280 ("Discount") | 2 mesi |
-
-Il mese da cui la tariffa di Bit2Win scende a 280 si imposta nell'app.
+- Ogni inserimento, modifica o eliminazione di una previsione ricalcola la riga di budget `revenue_driver` di quella voce e di quel mese di incasso (somma di giorni x tariffa). Se il mese di incasso è chiuso, non si tocca nulla.
+- Alla **chiusura del mese** le previsioni con quel mese di incasso si eliminano; la riga di budget resta e il mese mostra il reale.
+- Quando arriva l'incasso reale, si registra come entrata sulla voce: l'app confronta incasso previsto e reale.
 
 ## 7. Modulo fiscale (separato dalle spese)
 Regime forfettario. Parametri **modificabili per anno**, mai fissi nel codice.
@@ -126,12 +115,12 @@ Conseguenza per il codice: l'INPS dovuta e l'INPS versata sono due grandezze dis
 
 ### Parametri confermati e incassi professionali (BP-97)
 - Valori confermati dall'autore il 2026-11-07, applicati da due anni con il commercialista: coefficiente di redditività 67%, aliquota INPS Gestione Separata 26,07%, imposta sostitutiva 15%. Restano parametri per anno, modificabili dall'app (BP-109).
-- **Incassi ai fini fiscali**: contano solo le entrate professionali. Si identificano per macro-area: le entrate le cui voci di budget appartengono alla macro-area dei ricavi professionali (nome nei dati, scelto dall'autore: "Ricavi professionali"). Le altre entrate non entrano nella base imponibile. Poiché nessun nome è scritto nel codice, la macro-area andrà marcata con un attributo (da definire in un ticket dedicato).
+- **Incassi ai fini fiscali**: contano solo le entrate professionali. Si identificano per macro-area: le entrate le cui voci di budget appartengono alla macro-area dei ricavi professionali (nome nei dati, scelto dall'autore: "Ricavi professionali"). Le altre entrate non entrano nella base imponibile. Poiché nessun nome è scritto nel codice, la macro-area è marcata con l'attributo `macro_areas.is_professional`.
 
 Differenza con la spesa: le imposte non si inseriscono a mano come spese, sono calcolate. Il versamento reale resta un movimento, collegato alla scadenza F24.
 
 ## 8. Import storico (una tantum)
-- Si esegue **una sola volta**, su DB vuoto, il giorno del passaggio, da un Excel esportato dall'app Android attuale ("Budget e finanze", `ru.innim.my_finance`). Dopo il passaggio la vecchia app non si usa più.
+- **Eseguito il 14/11/2026** (1.140 movimenti nel DB vero). Ora il DB contiene dati reali: gli script (`backend/` `import:*`) non si rieseguono. Si eseguiva **una sola volta**, su DB vuoto, il giorno del passaggio, da un Excel esportato dall'app Android attuale ("Budget e finanze", `ru.innim.my_finance`). Dopo il passaggio la vecchia app non si usa più.
 - L'export non ha ID di riga: **niente re-import con deduplica**.
 - Fogli: `Spese`, `Entrate`, `Bonifici`. Colonne: Data e ora, Categoria, Conto, Importo in valuta predefinita, Valuta predefinita, Importo in valuta del conto, Valuta conto, Importo in valuta della transazione, Valuta transazione, Tag, Commento.
 - Le 63 categorie dell'app confluiscono in circa 30 voci del foglio. Serve una **tabella di mappatura** categoria (+ commento) -> voce:
@@ -142,7 +131,7 @@ Differenza con la spesa: le imposte non si inseriscono a mano come spese, sono c
 - **Saldi iniziali per conto**: non si digitano a memoria. Il giorno dell'import l'utente inserisce il saldo attuale di ogni conto; il sistema ricava il saldo iniziale dell'anno = saldo attuale - movimenti importati. Controllo: la somma dei saldi iniziali 2026 deve dare 42.929,33 EUR (totale del foglio "Budget 2026"); in caso di scarto, mostrarlo.
 - Il file Excel contiene dati personali: non va committato (cartella `docs/import-data/` ignorata da git).
 
-## 9. Export su Google Sheets (fase finale)
+## 9. Export su Google Sheets (fase finale, non ancora implementato)
 - Una volta a settimana (cron di Vercel), DB -> Google Sheet, solo scrittura.
 - Foglio di riferimento per il formato: "Budget 2026", id `19yQwDNLnRQ29baRxhMSNirOvfhdGK2IuBuAdcyL0Teo`. Le prime due schede da replicare: (1) flusso di cassa semplice; (2) raggruppamento per macro-aree.
 - La scheda "Analytic" del vecchio foglio **non si replica**: l'export è guidato dai dati dell'app. Le "Imposte" delle macro-aree vanno riconciliate solo in quella fase.
@@ -157,15 +146,26 @@ Differenza con la spesa: le imposte non si inseriscono a mano come spese, sono c
 6. Acconti: parametri per anno presi dall'F24 del commercialista (sezione 7).
 7. Contributi pagati a rate: deducibili, parametro modificabile.
 
+8. Driver ricavi: previsioni per voce con mese di competenza e di incasso (sezione 6), al posto di clienti, tariffe e ritardi.
+9. Analisi IA mensile (sezione 12).
+
 Non ci sono decisioni aperte che blocchino l'avvio.
 
-## 11. Ordine di sviluppo suggerito
-1. Fondamenta: ambienti, Supabase, Vercel, repo.
-2. Schema database e dati iniziali.
-3. Design token e base del front-end.
-4. Conti e movimenti (inserimento reale), compresa la gestione delle anagrafiche (conti, categorie, voci, macro-aree).
-5. Previsione e driver ricavi.
-6. Viste, ricorrenze, modulo fiscale.
-7. Import storico.
-8. Export su Google Sheets.
-9. PWA, offline, test, deploy.
+## 11. Ordine di sviluppo
+1. Fondamenta: ambienti, Supabase, Vercel, repo. **Fatto.**
+2. Schema database e dati iniziali. **Fatto.**
+3. Design token e base del front-end. **Fatto.**
+4. Conti e movimenti, con gestione delle anagrafiche. **Fatto.**
+5. Previsione e driver ricavi. **Fatto** (nel modello della sezione 6).
+6. Viste, ricorrenze, modulo fiscale (parametri, F24, rateizzazioni). **Fatto.**
+7. Import storico. **Fatto** (14/11/2026).
+8. Analisi IA (sezione 12). **Fatto**; la routine cloud è disattivata.
+9. Export su Google Sheets. **Da fare.**
+10. PWA, offline, deploy. Deploy su Vercel e PWA **fatti**; offline **da valutare**.
+
+## 12. Analisi IA (consulente mensile)
+- Un'analisi per mese chiuso: voci classificate per natura (`blocked`, `contract`, `reducible`, `extraordinary`, `ok`), spunti sulle entrate, segnalazioni fiscali, riassunto e memoria per l'analisi successiva. Salvata nella tabella `insights` (una riga per mese).
+- Dati in ingresso: la funzione DB `ai_context(oggi)` (JSON con reale, previsto, anni precedenti, categorie, ricorrenze, fiscale, cassa).
+- Endpoint `/api/ai` (Vercel, chiave `AI_ROUTINE_KEY`): legge contesto e analisi, salva una nuova analisi con validazione rigida.
+- Pagina **Analisi IA** (`/cash-flow/ai-analysis`): mostra l'ultima analisi, leggendo `insights` direttamente da Supabase.
+- La routine cloud mensile (prevista il 2 di ogni mese) è **disattivata** e non è mai stata eseguita. Testo e dettagli in `docs/routine-ia.md`.

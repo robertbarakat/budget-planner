@@ -1,4 +1,3 @@
-import type { ExpectedCollection } from 'budget-planner-shared'
 import type { BudgetEntryDraft, MonthRange } from '../api/month-range.ts'
 
 export interface YearMonth {
@@ -27,30 +26,6 @@ export interface DriverApplyPlan {
 
 const monthIndex = (year: number, month: number) => year * 12 + (month - 1)
 const fromIndex = (index: number): YearMonth => ({ year: Math.floor(index / 12), month: (index % 12) + 1 })
-
-/**
- * Cosa scrive "Applica al budget" per l'anno scelto: gli incassi previsti da gennaio dell'anno scelto a dicembre
- * dell'anno dopo (compreso il riporto), sui soli mesi non chiusi. Nell'intervallo le righe del driver si
- * sostituiscono con tutti gli incassi calcolati dai giorni previsti (di ogni anno), così rifare l'operazione
- * dà lo stesso risultato e non crea doppioni; le righe di altra origine non si toccano.
- * Gli incassi a zero non generano righe.
- */
-export function planDriverApply(
-  year: number,
-  collections: readonly ExpectedCollection[],
-  budgetItemIdByClient: ReadonlyMap<number, number>,
-  existingDriverRows: readonly YearMonth[],
-  closedMonths: readonly YearMonth[],
-): DriverApplyPlan {
-  const entries: BudgetEntryDraft[] = []
-  for (const collection of collections) {
-    if (collection.amountCents <= 0) continue
-    const budgetItemId = budgetItemIdByClient.get(collection.clientId)
-    if (budgetItemId === undefined) throw new RangeError(`Client ${collection.clientId} has no budget item`)
-    entries.push({ budgetItemId, year: collection.year, month: collection.month, amount: collection.amountCents / 100 })
-  }
-  return planReplacement({ year, month: 1 }, { year: year + 1, month: 12 }, entries, existingDriverRows, closedMonths)
-}
 
 /**
  * Sostituzione delle righe di un'origine (driver, imposte) nell'intervallo di mesi: solo i mesi non chiusi, a tratti

@@ -14,7 +14,6 @@ export type {
 } from './aggregates.ts'
 export { computeCashBalances } from './cash-balance.ts'
 export type { MonthlyCashBalance } from './cash-balance.ts'
-export { computeExpectedCollections } from './collections.ts'
 export { generateRecurrenceDueDates } from './recurrence-dates.ts'
 export type { RecurrenceDatesInput } from './recurrence-dates.ts'
 export { percentOfCents } from './percent.ts'
@@ -44,12 +43,6 @@ export type {
   MonthlyValuesInput,
 } from './monthly-values.ts'
 export type {
-  ClientInput,
-  ClientRateInput,
-  ExpectedCollection,
-  WorkedDaysInput,
-} from './collections.ts'
-export type {
   AccountBalance,
   AccountBalances,
   OpeningBalanceInput,
@@ -64,8 +57,6 @@ export type {
   BudgetItem,
   BudgetItemKind,
   Category,
-  Client,
-  ClientRate,
   ClosedMonth,
   MacroArea,
   NewBudgetEntry,
@@ -77,7 +68,6 @@ export type {
   Transaction,
   TransactionType,
   TransactionUpdate,
-  WorkedDays,
   RevenueForecast,
 } from './domain.ts'
 export { buildF24Calendar } from './f24-calendar.ts'
