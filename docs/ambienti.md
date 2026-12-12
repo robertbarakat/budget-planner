@@ -17,8 +17,8 @@ C'è un solo progetto Supabase remoto (`joknxejlzsaogyuggzsy`): preview e produz
 | `SUPABASE_URL` | backend | no | `.env` (radice) | Vercel | Vercel |
 | `SUPABASE_SERVICE_ROLE_KEY` | backend (`/api/ai`, import) | **sì** | `.env` (radice) | no | Vercel |
 | `AI_ROUTINE_KEY` | backend (`/api/ai`) | **sì** | `.env` (radice) | no | Vercel |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | export Sheets (non ancora usata) | **sì** | `.env` | no | no |
-| `GOOGLE_SHEET_ID` | export Sheets (non ancora usata) | no | `.env` | no | no |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | backend (`/api/export`) | **sì** (tutto il contenuto del file JSON dell'account di servizio) | `.env` (radice) | no | Vercel |
+| `GOOGLE_FOLDER_ID` | backend (`/api/export`) | no (config) | `.env` (radice) | no | Vercel |
 | `CRON_SECRET` | cron (non ancora usata) | **sì** | `.env` | no | no |
 
 Note:

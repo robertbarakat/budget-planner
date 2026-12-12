@@ -4,7 +4,7 @@ Colonne, firme ed errori: `docs/schema.md`. Regole fiscali e viste: `docs/specif
 
 ## 1. Panoramica
 - **Frontend** (`frontend/`): PWA React + Vite + TS (React Query, Jotai, Radix, CSS puro), pubblicata da Vercel (da `main`). Parla direttamente con Supabase (chiave pubblica + utente loggato, RLS). Il service worker `public/sw.js` mette in cache solo la shell.
-- **Funzioni `/api`** (`backend/api/`, riesportate da `api/` nella radice): solo `health` e `ai`. Usate dalla routine IA, non dal frontend.
+- **Funzioni `/api`** (`backend/api/`, riesportate da `api/` nella radice): `health`, `ai` (usata dalla routine IA) ed `export` (usata dal frontend).
 - **Database** (`database/`): Supabase Postgres (progetto unico per preview e produzione) con RLS su tutte le tabelle, funzioni SQL, trigger e un job `pg_cron`.
 - **`shared/`** (`budget-planner-shared`): tipi (`database.types.ts` generato) e funzioni pure di calcolo, sorgenti TS usati da frontend e backend.
 
@@ -102,6 +102,7 @@ Vercel rileva solo `api/` nella radice: `api/ai.ts` e `api/health.ts` riesportan
 | `GET /api/ai?view=latest` / `?view=history` | idem | ultima analisi / ultime 24 (`insights`) |
 | `POST /api/ai` | idem | salva l'analisi del mese (upsert su `insights`); corpo ≤160.000 byte (413), validazione rigida, campi sconosciuti rifiutati, ogni `budget_item_id` deve esistere (400) |
 | `PUT`/`PATCH`/`DELETE /api/ai` | idem | `405` |
+| `POST /api/export` | `Authorization: Bearer <token Supabase dell'utente loggato>` | riceve dal frontend le tabelle già calcolate (`year`, schede `Budget annuo`, `Flusso di cassa`, `Movimenti`) e le riscrive nel foglio Google `Budget Planner <anno>` della cartella condivisa; non crea file (404 se il foglio manca, 409 se ce ne sono due, 502 se Google rifiuta). Corpo ≤3.000.000 byte. Gli altri metodi: `405` |
 
 Limiti dei campi e codici d'errore: `backend/README.md`.
 
@@ -117,9 +118,10 @@ Il frontend usa la chiave pubblica (`VITE_SUPABASE_ANON_KEY`) con l'utente logga
 | `RecurrencesService` | `recurrences`, `recurrence_occurrences` | `apply_recurrence`, `regenerate_recurrence_occurrences`, `archive_recurrence` |
 | `RevenueService` | `revenue_forecasts` | – |
 | `TaxService` | `tax_parameters`, `installment_plans`, `installments`, `installment_lines`, `f24_deadlines` | `replace_tax_entries` |
+| `ExportService` | nessuna (i dati li leggono gli altri servizi) | `POST /api/export` con il token della sessione |
 | `InsightsService` | `insights` (lettura diretta: la pagina Analisi IA non passa da `/api/ai`) | – |
 
-Rotte (`frontend/src/paths.ts`): `/`, `/login`, `/transactions[/new|/:id/edit]`, `/cash-flow` (+ `/statistics`, `/ai-analysis`), `/budget`, `/tax` (+ `/f24`, `/installments`, `/parameters`), `/settings` (+ `/structure`, `/accounts`, `/recurrences`, `/clients`). Pagine in `frontend/src/pages/`, calcoli di vista in `frontend/src/lib/` e `shared/src/`.
+Rotte (`frontend/src/paths.ts`): `/`, `/login`, `/transactions[/new|/:id/edit]`, `/cash-flow` (+ `/statistics`, `/ai-analysis`), `/budget`, `/tax` (+ `/f24`, `/installments`, `/parameters`), `/settings` (+ `/structure`, `/accounts`, `/recurrences`, `/clients`, `/export`). Pagine in `frontend/src/pages/`, calcoli di vista in `frontend/src/lib/` e `shared/src/`.
 
 ## 6. Flussi
 **Chiusura del mese** (`BudgetService.closeMonth`, dialog `MonthCloseDialog`)
@@ -144,6 +146,11 @@ Rotte (`frontend/src/paths.ts`): `/`, `/login`, `/transactions[/new|/:id/edit]`,
 3. Calendario: `f24_deadlines` si crea/aggiorna dal calcolo (non tocca scadenze pagate né con importo manuale).
 4. "Pago": `PayF24Dialog` crea un movimento in `transactions` e lo collega con `f24_deadlines.transaction_id`.
 
+**Export su Google Sheet** (`useCloseMonth`, pagina `/settings/export`)
+1. Alla chiusura di un mese (o dal pulsante in Impostazioni > Export, con scelta dell'anno) il frontend rilegge i dati dell'anno, costruisce le tre schede con `lib/export-tables.ts` (cifre come numeri in euro, spese negative) e le invia a `POST /api/export`.
+2. L'endpoint verifica l'utente, ottiene un token Google con l'account di servizio (`GOOGLE_SERVICE_ACCOUNT_JSON`, scope Drive in sola lettura e Sheets), cerca `Budget Planner <anno>` tra i file della cartella `GOOGLE_FOLDER_ID`, allarga o aggiunge le schede, le svuota e riscrive i valori.
+3. Dopo la chiusura del mese l'export parte in background: se fallisce il mese resta chiuso e compare un avviso. Riaprire un mese non aggiorna il foglio: serve l'export manuale.
+
 **Routine IA** (attiva, il 2 di ogni mese alle 07:00 UTC)
 1. GET `/api/ai` -> `ai_context` + memoria dell'analisi precedente.
 2. La routine produce l'analisi (testo in `docs/routine-ia.md`).
@@ -155,10 +162,11 @@ Rotte (`frontend/src/paths.ts`): `/`, `/login`, `/transactions[/new|/:id/edit]`,
 - Le variabili Vercel valgono solo per i deploy successivi. Chiavi incollate senza a capo finale. Variabili: `docs/ambienti.md`.
 - I file in `database/supabase/migrations` hanno le stesse versioni del DB vero: dopo `apply_migration` si rinomina il file con la versione restituita dal DB.
 - `frontend/.env.local` punta al DB VERO. Per prove locali: Supabase locale (`npx supabase start` da `database/`, serve Docker) con un utente di prova, passando `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` come variabili d'ambiente; mai l'utente vero.
+- Export: `GOOGLE_FOLDER_ID` è l'id della cartella che contiene **direttamente** il foglio (non di una cartella madre); il foglio `Budget Planner <anno>` va creato a mano ogni anno, perché l'account di servizio non può creare file nel Drive personale; la cartella va condivisa con l'email dell'account di servizio come Editor.
 - Un solo DB per preview e produzione: ogni migrazione applicata vale subito per la produzione.
 - Nessuna modifica al DB vero, commit, push, deploy o migrazione senza autorizzazione dell'utente.
 
 ## 8. Non implementato
-- Export Google Sheets: non implementato (esistono solo `GOOGLE_SERVICE_ACCOUNT_JSON` e `GOOGLE_SHEET_ID` in `.env.example`).
+- Export Google Sheet: da migliorare la formattazione dei fogli (oggi cifre grezze, senza intestazioni curate).
 - Cron di Vercel: non implementato (`vercel.json` non ha `crons`; `CRON_SECRET` in `.env.example` è "non ancora usato"). L'unico job è il `pg_cron` nel DB.
 - Offline: parziale. Il service worker mette in cache solo la shell e non tocca Supabase né `/api/`; `OfflineBanner` avvisa che offline si può consultare ma non salvare. Nessuna coda di scritture né cache dei dati.
