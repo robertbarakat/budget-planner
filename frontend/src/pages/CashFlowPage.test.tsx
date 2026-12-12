@@ -3,9 +3,11 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppError } from '../api/api-error.ts'
 import { accountsService } from '../api/accounts.service.ts'
 import { budgetService } from '../api/budget.service.ts'
 import { classificationService } from '../api/classification.service.ts'
+import { exportService } from '../api/export.service.ts'
 import { transactionsService } from '../api/transactions.service.ts'
 import { SnackbarProvider } from '../components/Snackbar.tsx'
 import CashFlowPage from './CashFlowPage.tsx'
@@ -35,6 +37,10 @@ beforeEach(() => {
   vi.spyOn(accountsService.openingBalances, 'list').mockResolvedValue([
     { id: 1, account_id: 1, year: 2026, amount: 1000, source: 'manual' } as never,
   ])
+  // Letture e invio dell'export (parte da solo dopo la chiusura di un mese).
+  vi.spyOn(classificationService.categories, 'list').mockResolvedValue([])
+  vi.spyOn(accountsService.accounts, 'list').mockResolvedValue([])
+  vi.spyOn(exportService, 'exportYear').mockResolvedValue({ name: 'Budget Planner 2026', url: 'https://docs.google.com/x' })
 })
 
 function setup() {
@@ -130,6 +136,36 @@ describe('CashFlowPage: stato dei mesi', () => {
     expect(close).not.toHaveBeenCalled()
     await user.click(within(dialog).getByRole('button', { name: 'Chiudi' }))
     expect(close).toHaveBeenCalledExactlyOnceWith(2026, 2)
+    expect(within(await rowOf('febbraio')).getByText('Chiuso')).toBeInTheDocument()
+  })
+
+  it('dopo la chiusura esporta l\'anno su Google e lo dice con una conferma', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(budgetService, 'closeMonth').mockImplementation(async (year, month) => {
+      closed = [...closed, { id: 2, year, month, closed_at: '' } as ClosedRow]
+      return closed.at(-1)!
+    })
+    setup()
+    await user.click(within(await rowOf('febbraio')).getByRole('button', { name: 'Chiudi febbraio 2026' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Chiudi' }))
+    expect(await screen.findByText(/Mese chiuso\. Foglio Google aggiornato\./)).toBeInTheDocument()
+    expect(exportService.exportYear).toHaveBeenCalledTimes(1)
+    const [year, sheets] = vi.mocked(exportService.exportYear).mock.calls[0]!
+    expect(year).toBe(2026)
+    expect(sheets.map((sheet) => sheet.title)).toEqual(['Budget annuo', 'Flusso di cassa', 'Movimenti'])
+  })
+
+  it('se l\'export fallisce il mese resta chiuso e l\'avviso riporta il messaggio', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(exportService, 'exportYear').mockRejectedValue(new AppError('not_found', '404', undefined, 'Il foglio non esiste.'))
+    vi.spyOn(budgetService, 'closeMonth').mockImplementation(async (year, month) => {
+      closed = [...closed, { id: 2, year, month, closed_at: '' } as ClosedRow]
+      return closed.at(-1)!
+    })
+    setup()
+    await user.click(within(await rowOf('febbraio')).getByRole('button', { name: 'Chiudi febbraio 2026' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Chiudi' }))
+    expect(await screen.findByText(/Mese chiuso, ma l'export su Google non è riuscito: Il foglio non esiste\./)).toBeInTheDocument()
     expect(within(await rowOf('febbraio')).getByText('Chiuso')).toBeInTheDocument()
   })
 

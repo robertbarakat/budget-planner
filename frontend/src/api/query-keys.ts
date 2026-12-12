@@ -30,6 +30,7 @@ export const queryKeys = {
     all: ['revenue'] as const,
     forecasts: ['revenue', 'forecasts'] as const,
   },
+  export: { all: ['export'] as const },
   tax: {
     all: ['tax'] as const,
     parameters: ['tax', 'parameters'] as const,

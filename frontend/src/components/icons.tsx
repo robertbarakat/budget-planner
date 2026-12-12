@@ -166,3 +166,13 @@ export function ClientsIcon() {
     </Icon>
   )
 }
+
+export function ExportIcon() {
+  return (
+    <Icon>
+      <path d="M12 15V4" />
+      <path d="M7.5 8.5L12 4l4.5 4.5" />
+      <path d="M5 13v6h14v-6" />
+    </Icon>
+  )
+}

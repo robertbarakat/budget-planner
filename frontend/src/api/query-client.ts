@@ -35,7 +35,13 @@ export function assertOnline(): void {
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     queryCache: new QueryCache({ onError: notify }),
-    mutationCache: new MutationCache({ onMutate: assertOnline, onError: notify }),
+    // Le mutazioni con `meta: { handledInline: true }` mostrano l'errore da sole (nella pagina): niente doppione alla snackbar.
+    mutationCache: new MutationCache({
+      onMutate: assertOnline,
+      onError: (error, _variables, _context, mutation) => {
+        if (mutation.meta?.handledInline !== true) notify(error)
+      },
+    }),
     defaultOptions: {
       queries: { staleTime: 30_000, retry: shouldRetry, refetchOnWindowFocus: true },
       mutations: { retry: false, networkMode: 'always' },

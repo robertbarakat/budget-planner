@@ -16,6 +16,7 @@ import TransactionsPage from './pages/TransactionsPage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import SettingsPage from './pages/settings/SettingsPage.tsx'
 import AccountsSettingsPage from './pages/settings/AccountsSettingsPage.tsx'
+import ExportSettingsPage from './pages/settings/ExportSettingsPage.tsx'
 import ClientsSettingsPage from './pages/settings/ClientsSettingsPage.tsx'
 import RecurrencesSettingsPage from './pages/settings/RecurrencesSettingsPage.tsx'
 import TaxParametersPage from './pages/settings/TaxParametersPage.tsx'
@@ -48,7 +49,8 @@ export const routes: RouteObject[] = [
           { path: 'settings/accounts', element: <AccountsSettingsPage /> },
           { path: 'settings/recurrences', element: <RecurrencesSettingsPage /> },
           { path: 'settings/clients', element: <ClientsSettingsPage /> },
-                    { path: '*', element: <NotFoundPage /> },
+          { path: 'settings/export', element: <ExportSettingsPage /> },
+          { path: '*', element: <NotFoundPage /> },
         ],
       },
     ],

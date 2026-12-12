@@ -5,7 +5,7 @@ PWA React 19 + Vite + TypeScript (React Query, Jotai, Radix UI, React Router, Ch
 ## Comandi (da `frontend/`)
 - `npm run dev`: server di sviluppo su `http://localhost:5173` (in `.claude/launch.json`: `--port 5173 --strictPort`).
 - `npm run lint`: Oxlint con `--deny-warnings`.
-- `npm test`: Vitest (jsdom), 70 file e 445 test. I test non toccano mai Supabase: `vite.config.ts` imposta un indirizzo locale inesistente e una chiave finta.
+- `npm test`: Vitest (jsdom), 73 file e 464 test. I test non toccano mai Supabase: `vite.config.ts` imposta un indirizzo locale inesistente e una chiave finta.
 - `npm run build`: `tsc -b && vite build`, output in `dist/`. Un plugin scrive un id di build in `dist/sw.js` (rilevamento nuova versione).
 - `npm run preview`: serve `dist/`.
 
@@ -43,6 +43,9 @@ Tutte le rotte tranne `/login` stanno dietro `RequireAuth`. Gli hook sono in `sr
 | `/settings/accounts` | `AccountsSettingsPage` | `useAccounts` e CRUD, `OpeningBalances`, `useCarryOverOpeningBalance` | `accounts`, `opening_balances`, `transactions` (conti in uso) |
 | `/settings/recurrences` | `RecurrencesSettingsPage` | `useRecurrences`, `useCreateRecurrenceWithOccurrences`, `useUpdateRecurrenceWithOccurrences`, `useChangeOccurrenceAmount`, `useArchiveRecurrence`, `useRegenerateOccurrences` | `recurrences`, `recurrence_occurrences`; RPC `apply_recurrence`, `regenerate_recurrence_occurrences`, `archive_recurrence` |
 | `/settings/clients` | `ClientsSettingsPage` | `useRevenueForecasts`, `useCreateRevenueForecast`, `useDeleteRevenueForecast`, classificazione | `revenue_forecasts` (+ trigger DB che ricalcola le righe `revenue_driver`), `budget_items`, `macro_areas`. I "clienti" sono le voci della macro-area professionale |
+| `/settings/export` | `ExportSettingsPage` | `useExportYear` (carica i dati dell'anno, `lib/export-tables.ts` costruisce le tre schede, `ExportService` le invia a `POST /api/export` con il token della sessione), `useFirstDataYear` | legge `budget_entries`, `transactions`, `closed_months`, `opening_balances`, `accounts`, classificazione; scrive solo nel foglio Google `Budget Planner <anno>` (già esistente) tramite `/api/export` |
 | `*` | `NotFoundPage` | nessuno | nessuna |
+
+`/cash-flow` e `/budget` non chiamano `/api/export`, ma chiudere un mese (`useCloseMonth`) avvia in background l'export dell'anno (`exportYearToSheet`): l'esito va alla snackbar e non fa fallire la chiusura. `/api/export` è l'unica chiamata del frontend fuori da Supabase.
 
 Servizio con RPC non usata da nessuna pagina: `reclassify_category_history` (`ClassificationService`, hook `useReclassifyCategoryHistory`, `useCountHistoryToReclassify`, `useMoveCategoryToBudgetItem`; i componenti `MoveDialog` e `ReclassifyHistoryDialog` esistono ma nessuna pagina li monta).

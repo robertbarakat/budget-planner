@@ -1,0 +1,18 @@
+.export-settings__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: calc(var(--sidebar-width) * 2);
+}
+
+.export-settings__result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-weight: var(--font-weight-medium);
+}
+
+.export-settings__error {
+  color: var(--color-danger, var(--color-text));
+  font-weight: var(--font-weight-medium);
+}

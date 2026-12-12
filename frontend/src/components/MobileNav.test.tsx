@@ -57,10 +57,10 @@ describe('MobileNav nella schermata Nuovo movimento', () => {
 })
 
 describe('MobileMenu', () => {
-  it('"Altro" in basso a destra apre Conti, Clienti, Voci e categorie, Ricorrenze ed Esci', async () => {
+  it('"Altro" in basso a destra apre Conti, Clienti, Voci e categorie, Ricorrenze, Export ed Esci', async () => {
     await renderAt('/')
     await userEvent.click(screen.getByRole('button', { name: 'Altro' }))
-    for (const name of ['Conti', 'Clienti', 'Voci e categorie', 'Ricorrenze']) {
+    for (const name of ['Conti', 'Clienti', 'Voci e categorie', 'Ricorrenze', 'Export']) {
       expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument()
     }
     expect(screen.getByRole('menuitem', { name: 'Esci' })).toBeInTheDocument()

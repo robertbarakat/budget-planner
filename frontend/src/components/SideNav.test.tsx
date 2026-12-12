@@ -9,7 +9,7 @@ describe('SideNav', () => {
     const side = within(document.querySelector<HTMLElement>('.side-nav')!)
     const nav = side.getByRole('navigation', { name: 'Navigazione principale' })
     const links = within(nav).getAllByRole('link').map((l) => l.textContent)
-    expect(links).toEqual(['Home', 'Movimenti', 'Budget', 'Analisi', 'Tasse e contributi', 'Conti', 'Clienti', 'Voci e categorie', 'Ricorrenze'])
+    expect(links).toEqual(['Home', 'Movimenti', 'Budget', 'Analisi', 'Tasse e contributi', 'Conti', 'Clienti', 'Voci e categorie', 'Ricorrenze', 'Export'])
     expect(side.getByText('Fisco')).toBeInTheDocument()
     expect(side.getByText('Gestione')).toBeInTheDocument()
     const mobile = within(document.querySelector<HTMLElement>('.mobile-nav')!).getAllByRole('link', { name: /^(?!Nuovo)/ }).map((l) => l.textContent)

@@ -18,4 +18,5 @@ export const paths = {
   settingsAccounts: '/settings/accounts',
   settingsRecurrences: '/settings/recurrences',
   settingsClients: '/settings/clients',
+  settingsExport: '/settings/export',
 } as const

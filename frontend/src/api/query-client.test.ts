@@ -19,6 +19,17 @@ describe('query client', () => {
     expect(received[0]?.kind).toBe('forbidden')
   })
 
+  it('un errore di mutazione va alla snackbar, salvo se la mutazione lo mostra da sola', async () => {
+    const received: AppError[] = []
+    const unsubscribe = setErrorListener((error) => received.push(error))
+    const client = createQueryClient()
+    const fail = () => Promise.reject({ code: '42501', message: 'denied' })
+    await client.getMutationCache().build(client, { mutationFn: fail }).execute(undefined).catch(() => undefined)
+    await client.getMutationCache().build(client, { mutationFn: fail, meta: { handledInline: true } }).execute(undefined).catch(() => undefined)
+    unsubscribe()
+    expect(received).toHaveLength(1)
+  })
+
   it('riprova solo gli errori di rete e al massimo due volte', () => {
     expect(shouldRetry(0, new TypeError('Failed to fetch'))).toBe(true)
     expect(shouldRetry(2, new TypeError('Failed to fetch'))).toBe(false)

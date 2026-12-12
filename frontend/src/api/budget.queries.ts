@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSnackbar } from '../components/Snackbar.tsx'
 import { budgetService, type BudgetEntryFilters } from './budget.service.ts'
 import { createCrudHooks, invalidateAll } from './crud-hooks.ts'
+import { exportYearToSheet } from './export.queries.ts'
+import { toAppError } from './api-error.ts'
 import { queryKeys } from './query-keys.ts'
 
 const invalidate = [queryKeys.budget.all] as const
@@ -36,11 +39,22 @@ export function useClosedMonths(year?: number) {
   })
 }
 
+/**
+ * Chiude il mese; a chiusura riuscita aggiorna in background il foglio Google dell'anno.
+ * L'export non blocca né fa fallire la chiusura: l'esito arriva alla snackbar.
+ */
 export function useCloseMonth() {
   const queryClient = useQueryClient()
+  const { showSuccess, showError } = useSnackbar()
   return useMutation({
     mutationFn: (args: { year: number; month: number }) => budgetService.closeMonth(args.year, args.month),
-    onSuccess: () => invalidateAll(queryClient, invalidate),
+    onSuccess: async (_closed, args) => {
+      await invalidateAll(queryClient, invalidate)
+      exportYearToSheet(args.year).then(
+        () => showSuccess('Mese chiuso. Foglio Google aggiornato.'),
+        (error: unknown) => showError(`Mese chiuso, ma l'export su Google non è riuscito: ${toAppError(error).message}`),
+      )
+    },
   })
 }
 
