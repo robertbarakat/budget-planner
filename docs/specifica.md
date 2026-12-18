@@ -15,11 +15,11 @@ Un solo utente. Web app PWA usata da telefono (inserimento rapido) e desktop (an
 - Monorepo GitHub `budget-planner`: frontend/, backend/, database/, shared/, docs/.
 - Frontend: React + Vite + TypeScript, Oxlint, CSS puro con custom properties (niente SCSS). Lo scrive Claude per intero (decisione dell'autore, 2026-11-08). Librerie: React Query (dati dal server e cache), Jotai (stato locale), Radix UI (componenti accessibili senza stile). Niente Axios.
 - Database e autenticazione: Supabase (Postgres, row level security, utente unico). Migrazioni in database/supabase/migrations.
-- Backend: funzioni Node su Vercel (`/api/health`, `/api/ai`). Il cron di Vercel per l'export settimanale è previsto ma non ancora implementato.
+- Backend: funzioni Node su Vercel (`/api/health`, `/api/ai`, `/api/export`).
 - Calcoli (fiscale, previsioni) in funzioni pure in shared/, testate con Vitest.
 - Gestione lavoro: Jira non si usa più (niente ticket né chiavi nei commit); le chiavi `BP-n` citate più sotto sono storiche. Documentazione nel repo (docs/), non su Confluence.
 - Solo online all'inizio. L'uso offline (coda di inserimenti sul telefono) non è un requisito iniziale: si valuta a fine progetto (epic 11).
-- Export su Google Sheets: unidirezionale DB -> Sheet, fase finale. L'app non legge dal foglio. Non ancora implementato.
+- Export su Google Sheets: unidirezionale DB -> Sheet, implementato (`/api/export`). L'app non legge dal foglio.
 
 ### Glossario italiano -> inglese (nomi nel codice)
 | Italiano | Inglese | Note |
@@ -93,7 +93,7 @@ Regime forfettario. Parametri **modificabili per anno**, mai fissi nel codice.
 - **INPS Gestione Separata**: 26,07% sulla base (24% se si ha altra copertura previdenziale). Fonte: circolare INPS n. 8 del 3 febbraio 2026, riportata da ecnews.
 - **Imposta sostitutiva**: 15% (5% se start-up) su (base imponibile - contributi INPS **effettivamente versati nell'anno**). Principio di cassa.
 - **Acconti e saldo**: percentuali, importi e date sono parametri per anno, ricavati dall'F24 del commercialista e inseriti nell'app. Non vanno fissati nel codice.
-  - **Base degli acconti (metodo provvisorio, decisione dell'autore 2026-11-07, BP-156)**: anno corrente; ogni acconto si calcola sugli incassi dal 1° gennaio alla propria scadenza (es. l'acconto del 30 giugno sugli incassi 1/1–30/6). In futuro si aggiungeranno il metodo storico e il metodo previsionale.
+  - **Metodi degli acconti** (scelti per ogni acconto nei parametri fiscali): **storico** = percentuale del dovuto dell'anno scorso; **previsionale** = percentuale cumulata del dovuto stimato a fine anno sugli incassi dell'anno, meno quanto è già previsto (es. con 50 + 50 il secondo acconto chiude l'anno, senza eccedenze).
 - **Rateizzazione**: entità propria (rate con interessi; gli interessi si ricavano per differenza tra importo rateizzato e somma delle rate). Esempio dal foglio 2026: interessi 1.920,27 EUR, da riconciliare.
 - **Calendario F24**: scadenze con importi, che alimentano la riga "Imposte" del budget previsto.
 - Il primo anno di attività è il 2025 (nessun acconto dovuto per quell'anno).
@@ -131,8 +131,8 @@ Differenza con la spesa: le imposte non si inseriscono a mano come spese, sono c
 - **Saldi iniziali per conto**: non si digitano a memoria. Il giorno dell'import l'utente inserisce il saldo attuale di ogni conto; il sistema ricava il saldo iniziale dell'anno = saldo attuale - movimenti importati. Controllo: la somma dei saldi iniziali 2026 deve dare 42.929,33 EUR (totale del foglio "Budget 2026"); in caso di scarto, mostrarlo.
 - Il file Excel contiene dati personali: non va committato (cartella `docs/import-data/` ignorata da git).
 
-## 9. Export su Google Sheets (fase finale, non ancora implementato)
-- Una volta a settimana (cron di Vercel), DB -> Google Sheet, solo scrittura.
+## 9. Export su Google Sheets (implementato)
+- DB -> Google Sheet, solo scrittura: a richiesta dal frontend (Impostazioni > Export) e alla chiusura del mese. Nessun cron previsto.
 - Foglio di riferimento per il formato: "Budget 2026", id `19yQwDNLnRQ29baRxhMSNirOvfhdGK2IuBuAdcyL0Teo`. Le prime due schede da replicare: (1) flusso di cassa semplice; (2) raggruppamento per macro-aree.
 - La scheda "Analytic" del vecchio foglio **non si replica**: l'export è guidato dai dati dell'app. Le "Imposte" delle macro-aree vanno riconciliate solo in quella fase.
 - L'accesso a Sheets avviene con un account di servizio le cui credenziali stanno solo nelle variabili d'ambiente.
@@ -160,7 +160,7 @@ Non ci sono decisioni aperte che blocchino l'avvio.
 6. Viste, ricorrenze, modulo fiscale (parametri, F24, rateizzazioni). **Fatto.**
 7. Import storico. **Fatto** (14/11/2026).
 8. Analisi IA (sezione 12). **Fatto**; la routine cloud mensile è attiva.
-9. Export su Google Sheets. **Da fare.**
+9. Export su Google Sheets. **Fatto** (`/api/export`).
 10. PWA, offline, deploy. Deploy su Vercel e PWA **fatti**; offline **da valutare**.
 
 ## 12. Analisi IA (consulente mensile)

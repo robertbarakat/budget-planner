@@ -15,8 +15,5 @@ Funzioni Node/TypeScript su Vercel. Comandi, endpoint e variabili: `README.md`.
 - Le variabili Vercel valgono solo per i deploy successivi alla modifica.
 - Chiavi e segreti incollati senza a capo finale.
 
-## Piano futuro, non implementato
-Export settimanale su Google Sheets con cron (solo sul file creato per questo, mai sul foglio "Budget 2026"). Oggi `vercel.json` non ha cron.
-
 ## Prima di chiudere
 Lint, test e build; elenca le variabili d'ambiente nuove. Nessun deploy, push o modifica di variabili Vercel senza autorizzazione esplicita.

@@ -166,7 +166,7 @@ Rotte (`frontend/src/paths.ts`): `/`, `/login`, `/transactions[/new|/:id/edit]`,
 - Un solo DB per preview e produzione: ogni migrazione applicata vale subito per la produzione.
 - Nessuna modifica al DB vero, commit, push, deploy o migrazione senza autorizzazione dell'utente.
 
-## 8. Non implementato
-- Export Google Sheet: da migliorare la formattazione dei fogli (oggi cifre grezze, senza intestazioni curate).
-- Cron di Vercel: non implementato (`vercel.json` non ha `crons`; `CRON_SECRET` in `.env.example` è "non ancora usato"). L'unico job è il `pg_cron` nel DB.
+## 8. Da completare
+- Export Google Sheet: formattazione dei fogli da migliorare (oggi cifre grezze, senza intestazioni curate).
+- Cron di Vercel: non previsto (`vercel.json` non ha `crons`). L'unico job è il `pg_cron` nel DB.
 - Offline: parziale. Il service worker mette in cache solo la shell e non tocca Supabase né `/api/`; `OfflineBanner` avvisa che offline si può consultare ma non salvare. Nessuna coda di scritture né cache dei dati.

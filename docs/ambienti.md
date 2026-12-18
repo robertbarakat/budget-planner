@@ -19,7 +19,6 @@ C'è un solo progetto Supabase remoto (`joknxejlzsaogyuggzsy`): preview e produz
 | `AI_ROUTINE_KEY` | backend (`/api/ai`) | **sì** | `.env` (radice) | no | Vercel |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | backend (`/api/export`) | **sì** (tutto il contenuto del file JSON dell'account di servizio) | `.env` (radice) | no | Vercel |
 | `GOOGLE_FOLDER_ID` | backend (`/api/export`) | no (config) | `.env` (radice) | no | Vercel |
-| `CRON_SECRET` | cron (non ancora usata) | **sì** | `.env` | no | no |
 
 Note:
 - Le variabili `VITE_*` finiscono nel bundle del browser: mai metterci segreti. La service role key non va mai nel frontend.

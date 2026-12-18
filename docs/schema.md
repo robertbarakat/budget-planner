@@ -78,7 +78,7 @@ Trigger `closed_months_delete_collected_forecasts` (`AFTER INSERT`, funzione `de
 - `unique (year)`. Percentuali in punti percentuali (`26.07` = 26,07%), `numeric(5,2)`, da 0 a 100 (`check`).
 - `is_startup` e `has_other_pension_coverage` `not null default false`; `activity_start_year` tra 2000 e 2100 e non successivo a `year`.
 - `first_advance_due_date` (vale anche per il saldo dell'anno prima) e `second_advance_due_date`: facoltative, la prima precede la seconda (`tax_parameters_advance_dates_check`).
-- `first_advance_method` (default `historic`) e `second_advance_method` (default `forecast`), enum `advance_method`: `historic` = importo dell'acconto pagato l'anno prima, `forecast` = calcolo sugli incassi reali del periodo.
+- `first_advance_method` (default `historic`) e `second_advance_method` (default `forecast`), enum `advance_method`: `historic` = importo dell'acconto pagato l'anno prima, `forecast` = percentuale cumulata del dovuto stimato a fine anno, meno quanto è già previsto (specifica §7).
 - `first_advance_percent` e `second_advance_percent`: `numeric(5,2) not null default 50`, da 0 a 100, impostate dall'utente (default 50/50, mai fisse).
 - Nessun valore nella migrazione: i valori arrivano dall'app dopo la verifica con il commercialista (regole fiscali da confermare).
 
