@@ -9,11 +9,12 @@ select has_function('public', 'apply_recurrence', array['bigint', 'date[]'], 'es
 insert into public.macro_areas (name) values ('t_macro');
 insert into public.budget_items (macro_area_id, name, kind) select id, 't_rent', 'expense' from public.macro_areas where name = 't_macro';
 insert into public.accounts (name) values ('t_account');
-insert into public.recurrences (name, budget_item_id, account_id, base_amount, frequency, start_date, end_date)
-  select 't_monthly', b.id, a.id, 100.00, 'monthly', date '2026-01-15', date '2026-12-31'
+insert into public.categories (budget_item_id, name) select id, 'rc_' || name from public.budget_items where name = 't_rent';
+insert into public.recurrences (name, budget_item_id, category_id, account_id, base_amount, frequency, start_date, end_date)
+  select 't_monthly', b.id, (select min(c.id) from public.categories c where c.budget_item_id = b.id), a.id, 100.00, 'monthly', date '2026-01-15', date '2026-12-31'
   from public.budget_items b, public.accounts a where b.name = 't_rent' and a.name = 't_account';
-insert into public.recurrences (name, budget_item_id, account_id, base_amount, frequency, start_date, archived)
-  select 't_archived', b.id, a.id, 5.00, 'monthly', date '2026-01-01', true
+insert into public.recurrences (name, budget_item_id, category_id, account_id, base_amount, frequency, start_date, archived)
+  select 't_archived', b.id, (select min(c.id) from public.categories c where c.budget_item_id = b.id), a.id, 5.00, 'monthly', date '2026-01-01', true
   from public.budget_items b, public.accounts a where b.name = 't_rent' and a.name = 't_account';
 
 -- N date -> N scadenze e N righe di budget con origine recurrence

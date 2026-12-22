@@ -83,18 +83,19 @@ select lives_ok($$insert into public.budget_entries (budget_item_id, year, month
 select throws_ok($$delete from public.budget_items where name = 't_voce2'$$, '23503', null, 'voce con righe di budget non eliminabile');
 
 -- Ricorrenze (BP-17)
-insert into public.recurrences (name, budget_item_id, account_id, base_amount, frequency, start_date)
-  select 't_ric', v.id, a.id, 100, 'monthly', date '2026-01-01' from public.budget_items v, public.accounts a where v.name = 't_voce2' and a.name = 't_a';
+insert into public.categories (budget_item_id, name) select id, 'rc_' || name from public.budget_items where name = 't_voce2';
+insert into public.recurrences (name, budget_item_id, category_id, account_id, base_amount, frequency, start_date)
+  select 't_ric', v.id, (select min(c.id) from public.categories c where c.budget_item_id = v.id), a.id, 100, 'monthly', date '2026-01-01' from public.budget_items v, public.accounts a where v.name = 't_voce2' and a.name = 't_a';
 insert into public.recurrence_occurrences (recurrence_id, due_date, amount)
   select id, d, 100 from public.recurrences, (values (date '2026-01-01'), (date '2026-02-01')) as s(d) where name = 't_ric';
 update public.recurrence_occurrences set amount = 150 where due_date = '2026-01-01';
 select is((select amount from public.recurrence_occurrences where due_date = '2026-02-01'), 100.00::numeric, 'modificare una scadenza non cambia le altre');
 select is((select base_amount from public.recurrences where name = 't_ric'), 100.00::numeric, 'modificare una scadenza non cambia l''importo base');
-select throws_ok($$insert into public.recurrences (name, budget_item_id, account_id, base_amount, frequency, start_date)
-  select 't_x', v.id, a.id, 1, 'settimanale', date '2026-01-01' from public.budget_items v, public.accounts a where v.name = 't_voce2' and a.name = 't_a'$$,
+select throws_ok($$insert into public.recurrences (name, budget_item_id, category_id, account_id, base_amount, frequency, start_date)
+  select 't_x', v.id, (select min(c.id) from public.categories c where c.budget_item_id = v.id), a.id, 1, 'settimanale', date '2026-01-01' from public.budget_items v, public.accounts a where v.name = 't_voce2' and a.name = 't_a'$$,
   '22P02', null, 'periodicità non prevista rifiutata');
-select throws_ok($$insert into public.recurrences (name, budget_item_id, account_id, base_amount, frequency, start_date, end_date)
-  select 't_y', v.id, a.id, 1, 'monthly', date '2026-02-01', date '2026-01-01' from public.budget_items v, public.accounts a where v.name = 't_voce2' and a.name = 't_a'$$,
+select throws_ok($$insert into public.recurrences (name, budget_item_id, category_id, account_id, base_amount, frequency, start_date, end_date)
+  select 't_y', v.id, (select min(c.id) from public.categories c where c.budget_item_id = v.id), a.id, 1, 'monthly', date '2026-02-01', date '2026-01-01' from public.budget_items v, public.accounts a where v.name = 't_voce2' and a.name = 't_a'$$,
   '23514', null, 'data fine precedente alla data inizio rifiutata');
 select throws_ok($$insert into public.recurrence_occurrences (recurrence_id, due_date, amount) select id, date '2026-01-01', 1 from public.recurrences where name = 't_ric'$$,
   '23505', null, 'scadenza duplicata per la stessa data rifiutata');

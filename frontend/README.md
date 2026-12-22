@@ -39,7 +39,7 @@ Tutte le rotte tranne `/login` stanno dietro `RequireAuth`. Gli hook sono in `sr
 | `/tax/installments` | `InstallmentsPage` | `useInstallmentPlans`, `useAllInstallments`, `useInstallmentLines`, `useF24Deadlines`, `useUpdateInstallmentPlan`; `InstallmentPlanFormDialog` (`useCreateInstallmentPlanFromSchedule`, `useRebuildInstallmentPlan`) | `installment_plans`, `installments`, `installment_lines`, `f24_deadlines` |
 | `/tax/parameters` | `TaxParametersPage` | `useTaxParameters`, `useTaxParametersList`, `useSaveTaxParameters` | `tax_parameters` |
 | `/settings` | `SettingsPage` | indice delle impostazioni | nessuna |
-| `/settings/structure` | `StructurePage` | CRUD e archiviazione di macro-aree, voci, categorie | `macro_areas`, `budget_items`, `categories` |
+| `/settings/structure` | `StructurePage` | albero macro-aree > voci > categorie: aggiunta, rinomina, archiviazione, «Sposta» | `macro_areas`, `budget_items`, `categories`, `recurrences` (lettura), RPC `move_category` |
 | `/settings/accounts` | `AccountsSettingsPage` | `useAccounts` e CRUD, `OpeningBalances`, `useCarryOverOpeningBalance` | `accounts`, `opening_balances`, `transactions` (conti in uso) |
 | `/settings/recurrences` | `RecurrencesSettingsPage` | `useRecurrences`, `useCreateRecurrenceWithOccurrences`, `useUpdateRecurrenceWithOccurrences`, `useChangeOccurrenceAmount`, `useArchiveRecurrence`, `useRegenerateOccurrences` | `recurrences`, `recurrence_occurrences`; RPC `apply_recurrence`, `regenerate_recurrence_occurrences`, `archive_recurrence` |
 | `/settings/clients` | `ClientsSettingsPage` | `useRevenueForecasts`, `useCreateRevenueForecast`, `useDeleteRevenueForecast`, classificazione | `revenue_forecasts` (+ trigger DB che ricalcola le righe `revenue_driver`), `budget_items`, `macro_areas`. I "clienti" sono le voci della macro-area professionale |
@@ -48,4 +48,3 @@ Tutte le rotte tranne `/login` stanno dietro `RequireAuth`. Gli hook sono in `sr
 
 `/cash-flow` e `/budget` non chiamano `/api/export`, ma chiudere un mese (`useCloseMonth`) avvia in background l'export dell'anno (`exportYearToSheet`): l'esito va alla snackbar e non fa fallire la chiusura. `/api/export` è l'unica chiamata del frontend fuori da Supabase.
 
-Servizio con RPC non usata da nessuna pagina: `reclassify_category_history` (`ClassificationService`, hook `useReclassifyCategoryHistory`, `useCountHistoryToReclassify`, `useMoveCategoryToBudgetItem`; i componenti `MoveDialog` e `ReclassifyHistoryDialog` esistono ma nessuna pagina li monta).

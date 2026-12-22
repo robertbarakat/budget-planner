@@ -12,6 +12,7 @@ export interface DuePrefill {
   amount: number
   accountId: number
   budgetItemId: number
+  categoryId?: number
 }
 
 /** Indirizzo del form Nuovo movimento precompilato da una scadenza (i valori viaggiano nell'indirizzo). */
@@ -20,6 +21,7 @@ export function newTransactionFromDuePath(basePath: string, due: DuePrefill): st
     amount: due.amount.toFixed(2).replace('.', ','),
     account: String(due.accountId),
     item: String(due.budgetItemId),
+    ...(due.categoryId === undefined ? {} : { category: String(due.categoryId) }),
   })
   return `${basePath}?${params.toString()}`
 }
@@ -43,7 +45,7 @@ export function readDeadlineId(params: URLSearchParams): number | null {
 /**
  * Valori iniziali del form da una scadenza, letti dall'indirizzo; `null` se i parametri mancano o non sono validi.
  * Tipo: spesa, o entrata se la voce è di entrata. La scadenza ha la voce di budget, il form la categoria:
- * si propone la prima categoria della voce (modificabile). Data: oggi (default del form).
+ * si propone la categoria della ricorrenza, altrimenti la prima della voce (modificabile). Data: oggi (default del form).
  */
 export function readDuePrefill(
   params: URLSearchParams,
@@ -62,6 +64,6 @@ export function readDuePrefill(
     type: group?.kind ?? 'expense',
     amountText,
     accountId: accountIds.includes(account) ? String(account) : '',
-    categoryId: group?.categories[0] ? String(group.categories[0].id) : '',
+    categoryId: String((group?.categories.find((c) => c.id === Number(params.get('category'))) ?? group?.categories[0])?.id ?? ''),
   }
 }

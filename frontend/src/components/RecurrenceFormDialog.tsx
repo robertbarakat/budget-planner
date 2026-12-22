@@ -8,6 +8,8 @@ import {
   type RecurrenceFormValues,
 } from '../lib/recurrence-form.ts'
 import Button from './Button.tsx'
+import CategoryPicker from './CategoryPicker.tsx'
+import type { CategoryGroup } from './TransactionForm.tsx'
 import Field from './Field.tsx'
 import './MoveDialog.css'
 import './RecurrenceFormDialog.css'
@@ -23,7 +25,8 @@ export interface RecurrenceFormDialogProps {
   /** Pulsante che apre la finestra. */
   trigger: React.ReactNode
   initial: RecurrenceFormState
-  budgetItems: RecurrenceChoice[]
+  /** Categorie scegliibili: la voce della ricorrenza è quella della categoria. */
+  groups: CategoryGroup[]
   accounts: RecurrenceChoice[]
   description?: string
   onSubmit: (values: RecurrenceFormValues) => void | Promise<void>
@@ -35,7 +38,7 @@ export default function RecurrenceFormDialog({
   submitLabel,
   trigger,
   initial,
-  budgetItems,
+  groups,
   accounts,
   description,
   onSubmit,
@@ -91,14 +94,20 @@ export default function RecurrenceFormDialog({
             <Field label="Nome" error={errors.name} required>
               {(p) => <input {...p} type="text" autoComplete="off" value={state.name} onChange={(e) => update('name', e.target.value)} />}
             </Field>
-            <Field label="Voce di budget" error={errors.budgetItem} required>
+            <Field label="Categoria" error={errors.category} required>
               {(p) => (
-                <select {...p} value={state.budgetItemId} onChange={(e) => update('budgetItemId', e.target.value)}>
-                  <option value="">Scegli…</option>
-                  {budgetItems.map((item) => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
-                  ))}
-                </select>
+                <CategoryPicker
+                  id={p.id}
+                  modal
+                  groups={groups}
+                  value={state.categoryId}
+                  onChange={(value) => {
+                    const item = groups.find((g) => g.categories.some((c) => String(c.id) === value))
+                    setState((current) => ({ ...current, categoryId: value, budgetItemId: item ? String(item.budgetItemId) : '' }))
+                  }}
+                  invalid={!!errors.category}
+                  describedBy={p['aria-describedby']}
+                />
               )}
             </Field>
             <Field label="Conto" error={errors.account} required>

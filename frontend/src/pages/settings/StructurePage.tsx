@@ -6,6 +6,7 @@ import {
   useCreateCategory,
   useCreateMacroArea,
   useMacroAreas,
+  useMoveCategoryToBudgetItem,
   useSetArchivedBudgetItem,
   useSetArchivedCategory,
   useSetArchivedMacroArea,
@@ -13,89 +14,29 @@ import {
   useUpdateCategory,
   useUpdateMacroArea,
 } from '../../api/classification.queries.ts'
+import { useActiveRecurrences } from '../../api/recurrences.queries.ts'
 import './settings.css'
 import './StructurePage.css'
-import SectionTitle from '../../components/SectionTitle.tsx'
-import StatusBadge from '../../components/StatusBadge.tsx'
+import TreeNode from '../../components/TreeNode.tsx'
+import MoveDialog from '../../components/MoveDialog.tsx'
+import { useSnackbar } from '../../components/Snackbar.tsx'
+import { todayIso } from '../../lib/dates.ts'
 
 type Kind = 'income' | 'expense'
 
-/** Nome (opzionale) + azioni Rinomina / Archivia. La rinomina avviene nella stessa riga. */
-function Editable({
-  name,
-  archived,
-  onRename,
-  onArchive,
-  showName = true,
-  className,
-}: {
-  name: string
-  archived: boolean
-  onRename: (name: string) => Promise<unknown>
-  onArchive: (archived: boolean) => Promise<unknown>
-  showName?: boolean
-  className?: string
-}) {
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(name)
-
-  async function save(event: FormEvent) {
-    event.preventDefault()
-    const next = draft.trim()
-    if (next && next !== name) await onRename(next).catch(() => undefined)
-    setEditing(false)
-  }
-
-  if (editing) {
-    return (
-      <form className="structure__edit" onSubmit={save}>
-        <input aria-label={`Nome di ${name}`} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
-        <button type="submit" className="text-link">
-          Salva
-        </button>
-        <button type="button" className="text-link text-link--quiet" onClick={() => setEditing(false)}>
-          Annulla
-        </button>
-      </form>
-    )
-  }
-  return (
-    <div className={`structure__line ${className ?? ''}`}>
-      {showName && (
-        <span className="structure__name">
-          {name}
-          {archived && <StatusBadge>Archiviata</StatusBadge>}
-        </span>
-      )}
-      <span className="structure__actions">
-        <button
-          type="button"
-          className="text-link"
-          aria-label={`Rinomina ${name}`}
-          onClick={() => {
-            setDraft(name)
-            setEditing(true)
-          }}
-        >
-          Rinomina
-        </button>
-        <button type="button" className="text-link text-link--quiet" aria-label={`${archived ? 'Ripristina' : 'Archivia'} ${name}`} onClick={() => void onArchive(!archived)}>
-          {archived ? 'Ripristina' : 'Archivia'}
-        </button>
-      </span>
-    </div>
-  )
-}
-
 /** Pulsante «+ …» che si apre in un campo nome. */
-function AddName({ label, onAdd }: { label: string; onAdd: (name: string) => Promise<unknown> }) {
+function AddName({ label, level, onAdd }: { label: string; level?: 2 | 3; onAdd: (name: string) => Promise<unknown> }) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
+  const Wrapper = level ? 'li' : 'div'
+  const className = level ? `tree__add tree__add--${level}` : undefined
   if (!open) {
     return (
-      <button type="button" className="text-link structure__add" onClick={() => setOpen(true)}>
-        + {label}
-      </button>
+      <Wrapper className={className}>
+        <button type="button" className="text-link structure__add" onClick={() => setOpen(true)}>
+          + {label}
+        </button>
+      </Wrapper>
     )
   }
   async function submit(event: FormEvent) {
@@ -109,15 +50,17 @@ function AddName({ label, onAdd }: { label: string; onAdd: (name: string) => Pro
     }
   }
   return (
-    <form className="structure__edit" onSubmit={submit}>
-      <input aria-label={label} placeholder="Nome" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-      <button type="submit" className="text-link">
-        Aggiungi
-      </button>
-      <button type="button" className="text-link text-link--quiet" onClick={() => setOpen(false)}>
-        Annulla
-      </button>
-    </form>
+    <Wrapper className={className}>
+      <form className="structure__edit" onSubmit={submit}>
+        <input aria-label={label} placeholder="Nome" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        <button type="submit" className="text-link">
+          Aggiungi
+        </button>
+        <button type="button" className="text-link text-link--quiet" onClick={() => setOpen(false)}>
+          Annulla
+        </button>
+      </form>
+    </Wrapper>
   )
 }
 
@@ -126,7 +69,11 @@ const KINDS: { kind: Kind; label: string; hint: string }[] = [
   { kind: 'income', label: 'Entrate', hint: 'I soldi che incassi, divisi per gruppo.' },
 ]
 
-// Una sola pagina per gruppi, voci e categorie: si sceglie Uscite o Entrate, ogni voce si apre per vedere le sue categorie.
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'it')
+
+const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+// Albero a tre livelli: gruppo (macro-area) → voce → categoria, separato tra Uscite ed Entrate.
 export default function StructurePage() {
   const macroAreas = useMacroAreas({ orderBy: [{ column: 'sort_order' }, { column: 'id' }] })
   const budgetItems = useBudgetItems({ orderBy: [{ column: 'sort_order' }, { column: 'id' }] })
@@ -150,6 +97,125 @@ export default function StructurePage() {
   const visible = <T extends { archived: boolean }>(rows: T[]) => (showArchived ? rows : rows.filter((r) => !r.archived))
   const areas = visible(macroAreas.data ?? [])
   const current = KINDS.find((k) => k.kind === kind)!
+  const { showSuccess, showError } = useSnackbar()
+  const recurrences = useActiveRecurrences()
+  const moveCategory = useMoveCategoryToBudgetItem()
+  const [movingCategoryId, setMovingCategoryId] = useState<number | null>(null)
+  const [movingItemId, setMovingItemId] = useState<number | null>(null)
+  const [openNodes, setOpenNodes] = useState<ReadonlySet<string>>(new Set())
+  const toggle = (key: string) => (open: boolean) =>
+    setOpenNodes((nodes) => {
+      const next = new Set(nodes)
+      if (open) next.add(key)
+      else next.delete(key)
+      return next
+    })
+
+  // Lo impedisce già il database; qui si spiega quale ricorrenza cambiare.
+  async function setCategoryArchived(id: number, archived: boolean) {
+    const today = todayIso()
+    const used = archived ? (recurrences.data ?? []).find((r) => r.category_id === id && (r.end_date === null || r.end_date >= today)) : undefined
+    if (used) {
+      showError(`Categoria usata dalla ricorrenza «${used.name}»: prima cambia la categoria della ricorrenza o archiviala.`)
+      return
+    }
+    await archiveCategory.mutateAsync({ id, archived })
+  }
+
+  function moveItemDialog() {
+    const item = items.find((i) => i.id === movingItemId)
+    const from = macroAreas.data?.find((a) => a.id === item?.macro_area_id)
+    if (!item || !from) return null
+    // Nei ricavi professionali stanno i clienti: una voce di uscita non ci può entrare.
+    // E una voce va solo in gruppi che hanno già voci del suo tipo, o ancora vuoti.
+    const fits = (areaId: number) => {
+      const inside = items.filter((i) => i.macro_area_id === areaId && !i.archived)
+      return inside.length === 0 || inside.some((i) => i.kind === item.kind)
+    }
+    const targets = (macroAreas.data ?? [])
+      .filter((a) => !a.archived && a.id !== from.id && (item.kind === 'income' || !a.is_professional) && fits(a.id))
+      .sort(byName)
+    return (
+      <MoveDialog
+        title={`Sposta «${item.name}»`}
+        description={`Voce del gruppo «${from.name}». La seguono categorie, movimenti, budget e ricorrenze, anche degli anni passati.`}
+        fieldLabel="Nuovo gruppo"
+        groups={[{ options: targets }]}
+        blocked={targets.length === 0 ? 'Non ci sono altri gruppi: creane prima uno.' : undefined}
+        notice={(id) => professionalNotice(from.id, id)}
+        onClose={() => setMovingItemId(null)}
+        onConfirm={async (id) => {
+          const sortOrder = nextOrder(items.filter((i) => i.macro_area_id === id))
+          await updateItem.mutateAsync({ id: item.id, values: { macro_area_id: id, sort_order: sortOrder } })
+          toggle(`area-${id}`)(true)
+          showSuccess(`«${item.name}» ora è nel gruppo «${targets.find((a) => a.id === id)?.name}».`)
+        }}
+      />
+    )
+  }
+
+  function moveCategoryDialog() {
+    const category = cats.find((c) => c.id === movingCategoryId)
+    const from = items.find((i) => i.id === category?.budget_item_id)
+    if (!category || !from) return null
+    const areaList = macroAreas.data ?? []
+    const groups = areaList
+      .filter((a) => !a.archived)
+      .sort(byName)
+      .map((a) => ({
+        label: a.name,
+        options: items.filter((i) => i.macro_area_id === a.id && i.kind === from.kind && i.id !== from.id && !i.archived).sort(byName),
+      }))
+      .filter((g) => g.options.length > 0)
+    const emptied = !cats.some((c) => c.budget_item_id === from.id && c.id !== category.id && !c.archived)
+    const blocked =
+      emptied && from.tax_role
+        ? 'È l\'unica categoria di una voce fiscale, che serve per pagare gli F24: prima aggiungine un\'altra.'
+        : groups.length === 0
+          ? 'Non ci sono altre voci dello stesso tipo: creane prima una.'
+          : undefined
+    return (
+      <MoveDialog
+        title={`Sposta «${category.name}»`}
+        description={`Categoria della voce «${from.name}». La seguono le sue ricorrenze, i movimenti e il budget, anche degli anni passati. Il budget scritto sulla voce senza categoria resta dov'è.`}
+        fieldLabel="Nuova voce"
+        groups={groups}
+        blocked={blocked}
+        notice={(id) => {
+          const to = items.find((i) => i.id === id)
+          if (!to) return null
+          return (
+            <>
+              {professionalNotice(from.macro_area_id, to.macro_area_id)}
+              {(from.tax_role || to.tax_role) && (
+                <p className="move-dialog__notice">Attenzione: cambia i movimenti di una voce fiscale.</p>
+              )}
+              {emptied && <p className="move-dialog__notice">«{from.name}» resta senza categorie: puoi archiviarla.</p>}
+            </>
+          )
+        }}
+        onClose={() => setMovingCategoryId(null)}
+        onConfirm={async (id) => {
+          const to = items.find((i) => i.id === id)!
+          await moveCategory.mutateAsync({ categoryId: category.id, budgetItemId: id })
+          toggle(`area-${to.macro_area_id}`)(true)
+          toggle(`item-${id}`)(true)
+          showSuccess(`«${category.name}» ora è nella voce «${to.name}».`)
+        }}
+      />
+    )
+  }
+
+  /** Avviso quando lo spostamento entra o esce dalla macro-area dei ricavi professionali (contano per le tasse). */
+  function professionalNotice(fromAreaId: number, toAreaId: number) {
+    const professional = (id: number) => Boolean(macroAreas.data?.find((a) => a.id === id)?.is_professional)
+    if (professional(fromAreaId) === professional(toAreaId)) return null
+    return (
+      <p className="move-dialog__notice">
+        Attenzione: {professional(toAreaId) ? 'entra nei' : 'esce dai'} ricavi professionali. Il calcolo delle tasse cambia, anche per gli anni passati.
+      </p>
+    )
+  }
 
   return (
     <main className="settings structure">
@@ -161,7 +227,7 @@ export default function StructurePage() {
           </button>
         ))}
       </div>
-      <p className="settings__status">{current.hint} Tocca una voce per vedere e cambiare le sue categorie.</p>
+      <p className="settings__status">{current.hint} Tocca un nome per aprirlo.</p>
       {queries.some((q) => q.isPending) ? (
         <p role="status" className="settings__status">
           Caricamento…
@@ -173,74 +239,73 @@ export default function StructurePage() {
       ) : (
         <>
           <AddName label="Nuovo gruppo" onAdd={(name) => createArea.mutateAsync({ name, sort_order: nextOrder(macroAreas.data ?? []) })} />
-          <div className="structure__groups">
-          {areas.map((area) => {
-            const areaItems = items.filter((i) => i.macro_area_id === area.id)
-            const shown = visible(areaItems.filter((i) => i.kind === kind))
-            // Gruppi senza voci di questo tipo: si mostrano solo se non hanno voci di nessun tipo (appena creati).
-            if (shown.length === 0 && areaItems.length > 0) return null
-            return (
-              <section key={area.id} className="structure__group" aria-label={`Gruppo ${area.name}`}>
-                <SectionTitle>{area.name}</SectionTitle>
-                {shown.map((item) => {
-                  const itemCats = cats.filter((c) => c.budget_item_id === item.id)
-                  const active = itemCats.filter((c) => !c.archived)
-                  return (
-                    <details key={item.id} className="structure__item">
-                      <summary>
-                        <span className="structure__name">
-                          {item.name}
-                          {item.archived && <StatusBadge>Archiviata</StatusBadge>}
-                        </span>
-                        <span className="structure__count">{active.length === 1 ? '1 categoria' : `${active.length} categorie`}</span>
-                      </summary>
-                      <div className="structure__body">
-                        <h3 className="structure__sub">Categorie</h3>
+          <ul className="structure__tree" aria-label={current.label}>
+            {areas.map((area) => {
+              const areaItems = items.filter((i) => i.macro_area_id === area.id)
+              const shown = visible(areaItems.filter((i) => i.kind === kind))
+              // Gruppi senza voci di questo tipo: si mostrano solo se non hanno voci di nessun tipo (appena creati).
+              if (shown.length === 0 && areaItems.length > 0) return null
+              return (
+                <TreeNode
+                  key={area.id}
+                  level={1}
+                  name={area.name}
+                  archived={area.archived}
+                  count={counted(shown.filter((i) => !i.archived).length, 'voce', 'voci')}
+                  open={openNodes.has(`area-${area.id}`)}
+                  onOpenChange={toggle(`area-${area.id}`)}
+                  onRename={(name) => updateArea.mutateAsync({ id: area.id, values: { name } })}
+                  onArchive={(archived) => archiveArea.mutateAsync({ id: area.id, archived })}
+                >
+                  {shown.map((item) => {
+                    const itemCats = cats.filter((c) => c.budget_item_id === item.id)
+                    return (
+                      <TreeNode
+                        key={item.id}
+                        level={2}
+                        name={item.name}
+                        archived={item.archived}
+                        count={counted(itemCats.filter((c) => !c.archived).length, 'categoria', 'categorie')}
+                        open={openNodes.has(`item-${item.id}`)}
+                        onOpenChange={toggle(`item-${item.id}`)}
+                        onRename={(name) => updateItem.mutateAsync({ id: item.id, values: { name } })}
+                        onArchive={(archived) => archiveItem.mutateAsync({ id: item.id, archived })}
+                        onMove={() => setMovingItemId(item.id)}
+                      >
                         {visible(itemCats).map((cat) => (
-                          <Editable
+                          <TreeNode
                             key={cat.id}
+                            level={3}
                             name={cat.name}
                             archived={cat.archived}
                             onRename={(name) => updateCategory.mutateAsync({ id: cat.id, values: { name } })}
-                            onArchive={(archived) => archiveCategory.mutateAsync({ id: cat.id, archived })}
+                            onArchive={(archived) => setCategoryArchived(cat.id, archived)}
+                            onMove={() => setMovingCategoryId(cat.id)}
                           />
                         ))}
                         {!item.archived && (
                           <AddName
                             label="Nuova categoria"
+                            level={3}
                             onAdd={(name) => createCategory.mutateAsync({ name, budget_item_id: item.id, sort_order: nextOrder(itemCats) })}
                           />
                         )}
-                        <h3 className="structure__sub">Questa voce</h3>
-                        <Editable
-                          name={item.name}
-                          showName={false}
-                          archived={item.archived}
-                          onRename={(name) => updateItem.mutateAsync({ id: item.id, values: { name } })}
-                          onArchive={(archived) => archiveItem.mutateAsync({ id: item.id, archived })}
-                        />
-                      </div>
-                    </details>
-                  )
-                })}
-                {!area.archived && (
-                  <AddName
-                    label={kind === 'income' ? 'Nuova voce di entrata' : 'Nuova voce di uscita'}
-                    onAdd={(name) => createItem.mutateAsync({ name, kind, macro_area_id: area.id, sort_order: nextOrder(areaItems) })}
-                  />
-                )}
-                <Editable
-                  name={area.name}
-                  showName={false}
-                  archived={area.archived}
-                  className="structure__group-actions"
-                  onRename={(name) => updateArea.mutateAsync({ id: area.id, values: { name } })}
-                  onArchive={(archived) => archiveArea.mutateAsync({ id: area.id, archived })}
-                />
-              </section>
-            )
-          })}
-          </div>
+                      </TreeNode>
+                    )
+                  })}
+                  {!area.archived && (
+                    <AddName
+                      label={kind === 'income' ? 'Nuova voce di entrata' : 'Nuova voce di uscita'}
+                      level={2}
+                      onAdd={(name) => createItem.mutateAsync({ name, kind, macro_area_id: area.id, sort_order: nextOrder(areaItems) })}
+                    />
+                  )}
+                </TreeNode>
+              )
+            })}
+          </ul>
+          {moveItemDialog()}
+          {moveCategoryDialog()}
           <label className="structure__toggle">
             <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Mostra anche gli archiviati
           </label>

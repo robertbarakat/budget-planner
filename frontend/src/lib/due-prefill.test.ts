@@ -20,6 +20,11 @@ describe('due prefill', () => {
     expect(readDuePrefill(params, groups, [1, 2])).toMatchObject({ type: 'income', categoryId: '1', accountId: '2' })
   })
 
+  it('una ricorrenza propone la sua categoria, non la prima della voce', () => {
+    const path = newTransactionFromDuePath('/t', { amount: 1, accountId: 1, budgetItemId: 20, categoryId: 6 })
+    expect(readDuePrefill(new URL(path, 'http://x').searchParams, groups, [1])).toMatchObject({ categoryId: '6' })
+  })
+
   it('senza categorie o con un conto non disponibile lascia vuoti i campi', () => {
     const params = new URLSearchParams('amount=10,00&account=9&item=30')
     expect(readDuePrefill(params, groups, [1])).toMatchObject({ categoryId: '', accountId: '' })

@@ -41,7 +41,7 @@ Bancoposta, Cash, Postepay sono i conti iniziali, inseriti come **dati** (seed),
 Conti, categorie, voci di budget e macro-aree sono dati gestibili dall'utente: aggiungere, rinominare, riordinare, archiviare. Regole:
 - Un elemento archiviato sparisce dalle scelte di inserimento ma resta nello storico e nelle viste degli anni in cui è stato usato.
 - Non si elimina un elemento che ha movimenti o righe di budget collegati: si archivia.
-- Spostare una categoria su un'altra voce di budget vale solo per i movimenti futuri, a meno che l'utente scelga esplicitamente di riclassificare anche lo storico.
+- Spostare una categoria su un'altra voce di budget (dello stesso tipo) sposta tutto ciò che è collegato, anche lo storico: ricorrenze della categoria, movimenti e budget della categoria. Spostare una voce in un'altra macro-area porta con sé tutto. In entrata o uscita dai ricavi professionali l'app avvisa (cambiano le tasse, anche degli anni passati); una voce di uscita non può entrarci.
 - Nessun nome di conto, categoria, voce o macro-area è scritto nel codice: solo nei dati.
 
 ### Classificazione
@@ -54,7 +54,7 @@ Tipi: **spesa**, **entrata**, **trasferimento** (tra conti, senza effetto sul to
 Una riga per **voce + anno + mese** con importo previsto. Origine (`source`): `manual`, `revenue_driver`, `recurrence`, `tax`. Il budget è libero: si può inserire su qualsiasi anno e mese, senza vincoli di sequenza.
 
 ### Ricorrenze
-Pagamenti periodici (es. mutuo, abbonamenti). Generano righe di budget alle scadenze. L'importo si può **modificare a ogni scadenza** senza cambiare le altre.
+Pagamenti periodici (es. mutuo, abbonamenti), ciascuno con la sua categoria (quindi la sua voce): movimenti e righe di budget la usano, il nome non conta. Una categoria usata da una ricorrenza in corso non si archivia. Generano righe di budget alle scadenze. L'importo si può **modificare a ogni scadenza** senza cambiare le altre.
 
 ### Mese chiuso
 Flag per mese. Mese **chiuso**: le viste mostrano il reale. Mese **aperto** (corrente e futuri): si mostra il previsto, affiancato al reale parziale quando c'è. "Chiudi mese" è un'azione esplicita.

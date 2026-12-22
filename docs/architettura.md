@@ -79,7 +79,8 @@ Tutte `security invoker` (valgono le RLS di chi chiama); firme ed errori in `doc
 | `regenerate_recurrence_occurrences` | RPC | frontend | dopo la modifica di una ricorrenza: elimina/riallinea le scadenze future non modificate a mano e crea le mancanti |
 | `archive_recurrence` | RPC | frontend | archivia e elimina le scadenze future non modificate (con le loro righe di budget) |
 | `replace_tax_entries` | RPC | frontend | sostituisce le righe `tax` del budget in un intervallo di mesi, senza toccare le altre origini |
-| `reclassify_category_history` | RPC | frontend, ma oggi nessuna pagina la raggiunge (`ReclassifyHistoryDialog` e `MoveDialog` non sono usati) | sposta lo storico dei movimenti di una categoria su un'altra voce |
+| `move_category` | RPC | frontend (Voci e categorie, «Sposta») | sposta una categoria su un'altra voce con movimenti, budget e ricorrenze omonime |
+| `reclassify_category_history` | RPC | nessuno (superata da `move_category`) | sposta lo storico dei movimenti di una categoria su un'altra voce |
 | `import_transactions` | RPC | script `backend/src/import` | import storico di movimenti (già eseguito il 14/11/2026) |
 | `register_due_recurrence_transactions` | funzione | cron | registra come movimenti reali le scadenze passate non ancora registrate |
 | `monthly_summary` | funzione | solo `ai_context` | una riga per mese/voce/categoria: reale, previsto, tipo, `is_tax`, `is_closed` |
@@ -111,7 +112,7 @@ Il frontend usa la chiave pubblica (`VITE_SUPABASE_ANON_KEY`) con l'utente logga
 
 | Servizio | Tabelle | RPC |
 |---|---|---|
-| `ClassificationService` | `macro_areas`, `budget_items`, `categories`, `transactions` | `reclassify_category_history` |
+| `ClassificationService` | `macro_areas`, `budget_items`, `categories` | `move_category` |
 | `AccountsService` | `accounts`, `opening_balances`, `transactions` | – |
 | `TransactionsService` | `transactions` | – |
 | `BudgetService` | `budget_entries`, `closed_months` | – |

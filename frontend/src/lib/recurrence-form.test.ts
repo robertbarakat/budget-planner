@@ -4,6 +4,7 @@ import { emptyRecurrenceForm, validateRecurrenceForm, type RecurrenceFormState }
 const valid: RecurrenceFormState = {
   name: ' TEST-Mutuo ',
   budgetItemId: '3',
+  categoryId: '7',
   accountId: '1',
   amountText: '650,50',
   frequency: 'monthly',
@@ -16,7 +17,7 @@ describe('validateRecurrenceForm', () => {
     expect(validateRecurrenceForm(valid)).toEqual({
       ok: true,
       values: {
-        name: 'TEST-Mutuo', budget_item_id: 3, account_id: 1, base_amount: 650.5,
+        name: 'TEST-Mutuo', budget_item_id: 3, category_id: 7, account_id: 1, base_amount: 650.5,
         frequency: 'monthly', start_date: '2026-01-05', end_date: null,
       },
     })
@@ -25,7 +26,7 @@ describe('validateRecurrenceForm', () => {
   it('segnala i campi obbligatori mancanti', () => {
     const result = validateRecurrenceForm(emptyRecurrenceForm('2026-01-05'))
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(Object.keys(result.errors).sort()).toEqual(['account', 'amount', 'budgetItem', 'name'])
+    if (!result.ok) expect(Object.keys(result.errors).sort()).toEqual(['account', 'amount', 'category', 'name'])
   })
 
   it.each(['0', '-5', 'abc', ''])('rifiuta l\'importo "%s"', (amountText) => {

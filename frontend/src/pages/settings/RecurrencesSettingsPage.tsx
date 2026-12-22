@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AlertDialog } from 'radix-ui'
 import type { Recurrence } from 'budget-planner-shared'
 import { useAccounts } from '../../api/accounts.queries.ts'
-import { useBudgetItems, useCategories } from '../../api/classification.queries.ts'
+import { useBudgetItems, useCategories, useMacroAreas } from '../../api/classification.queries.ts'
 import {
   useArchiveRecurrence,
   useCreateRecurrenceWithOccurrences,
@@ -19,6 +19,7 @@ import { formatDate, todayIso } from '../../lib/dates.ts'
 import { emptyRecurrenceForm, frequencyLabel, type RecurrenceFormState } from '../../lib/recurrence-form.ts'
 import './RecurrencesSettingsPage.css'
 import './settings.css'
+import { categoryGroups } from '../use-transaction-form-options.ts'
 
 const ORDER = [{ column: 'sort_order' as const }, { column: 'id' as const }]
 
@@ -26,6 +27,7 @@ function formFor(recurrence: Recurrence): RecurrenceFormState {
   return {
     name: recurrence.name,
     budgetItemId: String(recurrence.budget_item_id),
+    categoryId: String(recurrence.category_id),
     accountId: String(recurrence.account_id),
     amountText: String(recurrence.base_amount).replace('.', ','),
     frequency: recurrence.frequency,
@@ -39,6 +41,7 @@ export default function RecurrencesSettingsPage() {
   const budgetItems = useBudgetItems({ orderBy: ORDER })
   const accounts = useAccounts({ orderBy: ORDER })
   const categories = useCategories()
+  const macroAreas = useMacroAreas()
   const create = useCreateRecurrenceWithOccurrences()
   const update = useUpdateRecurrenceWithOccurrences()
   const archive = useArchiveRecurrence()
@@ -46,21 +49,18 @@ export default function RecurrencesSettingsPage() {
   const [showArchived, setShowArchived] = useState(false)
   const [toArchive, setToArchive] = useState<Recurrence | null>(null)
 
-  const queries = [recurrences, budgetItems, accounts, categories]
+  const queries = [recurrences, budgetItems, accounts, categories, macroAreas]
   const itemName = new Map((budgetItems.data ?? []).map((item) => [item.id, item.name]))
   const itemKind = new Map((budgetItems.data ?? []).map((item) => [item.id, item.kind]))
+  const categoryName = new Map((categories.data ?? []).map((category) => [category.id, category.name]))
   const accountName = new Map((accounts.data ?? []).map((account) => [account.id, account.name]))
   const all = recurrences.data ?? []
   const visible = all.filter((row) => showArchived || !row.archived)
   const hasArchived = all.some((row) => row.archived)
 
-  // Voci e conti archiviati non si scelgono; in modifica restano quelli già usati dalla ricorrenza.
-  // Il movimento automatico ha bisogno di una categoria: si scelgono solo voci con almeno una categoria attiva.
-  const itemsWithCategory = new Set((categories.data ?? []).filter((c) => !c.archived).map((c) => c.budget_item_id))
-  const choicesFor = (keepItem?: number, keepAccount?: number) => ({
-    budgetItems: (budgetItems.data ?? []).filter(
-      (item) => item.id === keepItem || (!item.archived && itemsWithCategory.has(item.id)),
-    ),
+  // Voci, categorie e conti archiviati non si scelgono; in modifica restano quelli già usati dalla ricorrenza.
+  const choicesFor = (keepCategory?: number, keepAccount?: number) => ({
+    groups: categoryGroups(macroAreas.data ?? [], budgetItems.data ?? [], categories.data ?? [], keepCategory),
     accounts: (accounts.data ?? []).filter((account) => !account.archived || account.id === keepAccount),
   })
 
@@ -86,17 +86,17 @@ export default function RecurrencesSettingsPage() {
         <p role="alert" className="settings__status">Non riesco a leggere le ricorrenze. Riprova più tardi.</p>
       ) : (
         <>
-          {(newChoices.budgetItems.length === 0 || newChoices.accounts.length === 0) && (
+          {(newChoices.groups.length === 0 || newChoices.accounts.length === 0) && (
             <p className="settings__status">
-              Per creare una ricorrenza servono un conto e una voce di budget con almeno una categoria.
+              Per creare una ricorrenza servono un conto e una categoria.
             </p>
           )}
           <RecurrenceFormDialog
             title="Nuova ricorrenza"
             submitLabel="Crea"
-            trigger={<Button className="recurrences__new" disabled={newChoices.budgetItems.length === 0 || newChoices.accounts.length === 0}>Nuova ricorrenza</Button>}
+            trigger={<Button className="recurrences__new" disabled={newChoices.groups.length === 0 || newChoices.accounts.length === 0}>Nuova ricorrenza</Button>}
             initial={emptyRecurrenceForm(todayIso())}
-            budgetItems={newChoices.budgetItems}
+            groups={newChoices.groups}
             accounts={newChoices.accounts}
             onSubmit={async (values) => {
               const { recurrence, createdCount } = await create.mutateAsync({ values, referenceDate: todayIso() })
@@ -114,7 +114,7 @@ export default function RecurrencesSettingsPage() {
           ) : (
             <ul className="recurrences" aria-label="Ricorrenze">
               {visible.map((row) => {
-                const choices = choicesFor(row.budget_item_id, row.account_id)
+                const choices = choicesFor(row.category_id, row.account_id)
                 return (
                   <li key={row.id} className={row.archived ? 'recurrence recurrence--archived' : 'recurrence'}>
                     <div className="recurrence__head">
@@ -123,7 +123,7 @@ export default function RecurrencesSettingsPage() {
                       <Amount value={itemKind.get(row.budget_item_id) === 'income' ? row.base_amount : -row.base_amount} explicitPlus />
                     </div>
                     <p className="recurrence__detail">
-                      {itemName.get(row.budget_item_id) ?? '—'} · {accountName.get(row.account_id) ?? '—'}
+                      {itemName.get(row.budget_item_id) ?? '—'} › {categoryName.get(row.category_id) ?? '—'} · {accountName.get(row.account_id) ?? '—'}
                     </p>
                     <p className="recurrence__detail">
                       {frequencyLabel(row.frequency)} · dal {formatDate(row.start_date)}
@@ -139,7 +139,7 @@ export default function RecurrencesSettingsPage() {
                             description="Cambiano solo le scadenze future non modificate a mano; le passate restano."
                             trigger={<button type="button" className="text-link" aria-label={`Modifica ${row.name}`}>Modifica</button>}
                             initial={formFor(row)}
-                            budgetItems={choices.budgetItems}
+                            groups={choices.groups}
                             accounts={choices.accounts}
                             onSubmit={async (values) => {
                               await update.mutateAsync({ recurrenceId: row.id, values, today: todayIso() })

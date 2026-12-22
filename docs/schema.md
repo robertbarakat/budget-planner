@@ -1,6 +1,6 @@
 # Schema del database
 
-Dettaglio di riferimento, allineato alle 45 migrazioni in `database/supabase/migrations`. Si aggiorna a ogni migrazione (regole in `database/CLAUDE.md`). La mappa generale sta in `docs/architettura.md`; qui solo il dettaglio.
+Dettaglio di riferimento, allineato alle 47 migrazioni in `database/supabase/migrations`. Si aggiorna a ogni migrazione (regole in `database/CLAUDE.md`). La mappa generale sta in `docs/architettura.md`; qui solo il dettaglio.
 Importi `numeric(12,2)` (salvo dove indicato), date `date`. **Tutti gli identificatori sono in inglese**; l'italiano sta solo nei dati (seed) e nei testi per l'utente (il frontend traduce gli enum). Glossario italiano -> inglese in `docs/specifica.md`, sezione 2.
 
 Tabelle (17): `macro_areas`, `budget_items`, `categories`, `accounts`, `opening_balances`, `transactions`, `budget_entries`, `recurrences`, `recurrence_occurrences`, `closed_months`, `revenue_forecasts`, `tax_parameters`, `installment_plans`, `installments`, `installment_lines`, `f24_deadlines`, `insights`.
@@ -30,7 +30,7 @@ Tabelle (17): `macro_areas`, `budget_items`, `categories`, `accounts`, `opening_
 
 - `amount > 0` sempre; il segno deriva dal tipo.
 - Vincolo `transactions_type_consistency`: `transfer` = destinazione presente e diversa dall'origine, senza categoria né voce; `expense`/`income` = categoria e voce presenti, nessuna destinazione.
-- La voce di budget è salvata sul movimento: riclassificare una categoria non cambia lo storico.
+- La voce di budget è salvata sul movimento: per questo spostare una categoria passa da `move_category`, che aggiorna anche lo storico.
 - Tutte le FK `ON DELETE RESTRICT`. Indici su data, conto, destinazione, categoria, voce.
 
 ## Righe di budget
@@ -44,8 +44,10 @@ Tabelle (17): `macro_areas`, `budget_items`, `categories`, `accounts`, `opening_
 ## Ricorrenze
 | Tabella | Colonne principali | Note |
 |---|---|---|
-| `recurrences` | id, name, budget_item_id, account_id, base_amount, frequency, start_date, end_date, archived | `end_date >= start_date`; FK RESTRICT |
+| `recurrences` | id, name, budget_item_id, category_id, account_id, base_amount, frequency, start_date, end_date, archived | `end_date >= start_date`; FK RESTRICT |
 | `recurrence_occurrences` | id, recurrence_id, due_date, amount, budget_entry_id, transaction_id, registered_at, is_manually_modified | `unique (recurrence_id, due_date)`; importo indipendente dal base; FK RESTRICT (`transaction_id`: `ON DELETE SET NULL`); indice parziale `recurrence_occurrences_unregistered_idx` su `due_date` dove `registered_at is null` |
+
+`category_id` `not null`; la coppia (`category_id`, `budget_item_id`) è vincolata a `categories (id, budget_item_id)` con `on update cascade` (`recurrences_category_item_fkey`): una categoria di un'altra voce è impossibile e, spostando la categoria, la ricorrenza la segue. Trigger `recurrences_sync_classification` (cambio di voce o categoria: le scadenze non ancora registrate seguono) e `categories_prevent_archiving` (una categoria con una ricorrenza in corso non si archivia).
 
 `frequency` (enum `recurrence_frequency`): `monthly`, `bimonthly`, `quarterly`, `semiannual`, `annual`.
 `is_manually_modified boolean not null default false`: la imposta il trigger `recurrence_occurrences_flag_modified` quando cambia `amount`.
@@ -118,15 +120,21 @@ Formato: firma, cosa fa, cosa NON fa, errori, sicurezza. **Sicurezza comune** (s
 - **Errori**: mesi fuori da 1-12, intervallo invertito, `p_entries` non array, righe fuori intervallo: `22023`; voce inesistente: `23503`.
 
 ### `reclassify_category_history`
-`public.reclassify_category_history(p_category_id bigint, p_budget_item_id bigint, p_from_date date default null, p_to_date date default null) returns integer` (movimenti aggiornati)
+`public.reclassify_category_history(p_category_id bigint, p_budget_item_id bigint, p_from_date date default null, p_to_date date default null) returns integer` (movimenti aggiornati). L'app non la usa più (c'è `move_category`).
 - **Fa**: imposta `transactions.budget_item_id = p_budget_item_id` per i movimenti della categoria, con intervallo opzionale sulla `transaction_date` (estremi inclusi; `null` = nessun limite). I movimenti già sulla voce di destinazione non contano.
 - **NON fa**: non sposta la categoria (`categories.budget_item_id` resta com'è); non impone che la voce sia quella della categoria; non tocca i trasferimenti.
 - **Errori**: categoria o voce inesistenti (o non visibili per RLS): `23503`; parametri null o intervallo invertito: `22023`.
 
+### `move_category`
+`public.move_category(p_category_id bigint, p_budget_item_id bigint) returns void`
+- **Fa**: sposta la categoria (in fondo alla voce di destinazione) con le sue ricorrenze (in cascata), le sue righe di budget e tutti i suoi movimenti.
+- **NON fa**: le righe di budget della voce senza categoria restano dove sono.
+- **Errori**: parametri null, voce di tipo diverso o archiviata, ultima categoria attiva di una voce fiscale: `22023`; categoria o voce inesistenti: `23503`.
+
 ### `register_due_recurrence_transactions`
 `public.register_due_recurrence_transactions(p_today date) returns integer` (movimenti creati)
-- **Fa**: per ogni scadenza con `due_date <= p_today`, `registered_at` nullo, di una ricorrenza non archiviata, crea il movimento reale (importo della scadenza, conto e voce della ricorrenza, data della scadenza, tipo dalla voce, commento = nome ricorrenza, categoria = quella con lo stesso nome della ricorrenza, altrimenti la prima non archiviata della voce) e valorizza `transaction_id` e `registered_at`. Idempotente; recupera i giorni saltati.
-- **NON fa**: salta le voci senza categorie attive; un movimento cancellato non si ricrea (`transaction_id` torna null, `registered_at` resta).
+- **Fa**: per ogni scadenza con `due_date <= p_today`, `registered_at` nullo, di una ricorrenza non archiviata, crea il movimento reale (importo della scadenza, conto e voce della ricorrenza, data della scadenza, tipo dalla voce, commento = nome ricorrenza, categoria = quella salvata sulla ricorrenza) e valorizza `transaction_id` e `registered_at`. Idempotente; recupera i giorni saltati.
+- **NON fa**: un movimento cancellato non si ricrea (`transaction_id` torna null, `registered_at` resta).
 - **Errori**: `p_today` null: `22023`.
 - **Sicurezza**: `security invoker`, `search_path` vuoto, `execute` revocato a `public` e `anon`; `authenticated` e `service_role` lo hanno dai privilegi predefiniti di Supabase (nessun grant esplicito nella migrazione). Job `pg_cron` `register-due-recurrence-transactions`, `5 0 * * *` (00:05 UTC), esegue `register_due_recurrence_transactions(current_date)` (estensione `pg_cron` nello schema `pg_catalog`).
 
@@ -139,7 +147,7 @@ Formato: firma, cosa fa, cosa NON fa, errori, sicurezza. **Sicurezza comune** (s
 
 ### `apply_recurrence`
 `public.apply_recurrence(p_recurrence_id bigint, p_due_dates date[]) returns integer` (scadenze create)
-- **Fa**: per ogni data senza scadenza crea una riga `budget_entries` (`source = 'recurrence'`, voce della ricorrenza, anno e mese della data, importo = `base_amount`) e la scadenza collegata (`budget_entry_id`) con lo stesso importo. Idempotente: le scadenze già presenti per quella data (anche con importo modificato) non si toccano; date duplicate valgono una volta.
+- **Fa**: per ogni data senza scadenza crea una riga `budget_entries` (`source = 'recurrence'`, voce e categoria della ricorrenza, anno e mese della data, importo = `base_amount`) e la scadenza collegata (`budget_entry_id`) con lo stesso importo. Idempotente: le scadenze già presenti per quella data (anche con importo modificato) non si toccano; date duplicate valgono una volta.
 - **NON fa**: non calcola le date (`generateRecurrenceDueDates` in `shared/`); non controlla le righe manuali già presenti sullo stesso mese.
 - **Errori**: date nulle o fuori da `start_date .. end_date`, elenco null, ricorrenza archiviata: `22023`; ricorrenza inesistente: `P0002`.
 
@@ -171,7 +179,7 @@ Formato: firma, cosa fa, cosa NON fa, errori, sicurezza. **Sicurezza comune** (s
 - **NON fa**: non scrive; non ha il previsto per categoria (`category_planned` lo dichiara).
 
 ### Funzioni trigger
-`revenue_forecasts_sync_trigger`, `sync_revenue_forecast_entry`, `delete_collected_revenue_forecasts` (vedi Previsioni di incasso e Mesi chiusi), `flag_manually_modified_occurrence`, `sync_occurrence_budget_entry_amount`, `delete_occurrence_budget_entry` (vedi Ricorrenze). Totale funzioni nel DB: 15. Eccezione alla sicurezza comune: `revenue_forecasts_sync_trigger`, `flag_manually_modified_occurrence`, `sync_occurrence_budget_entry_amount` e `delete_occurrence_budget_entry` hanno ancora `execute` per `public` e `anon` (mai revocato); sono funzioni `returns trigger`, quindi non si possono chiamare direttamente.
+`revenue_forecasts_sync_trigger`, `sync_revenue_forecast_entry`, `delete_collected_revenue_forecasts` (vedi Previsioni di incasso e Mesi chiusi), `flag_manually_modified_occurrence`, `sync_occurrence_budget_entry_amount`, `delete_occurrence_budget_entry` (vedi Ricorrenze). Totale funzioni nel DB: 18. Eccezione alla sicurezza comune: `revenue_forecasts_sync_trigger`, `flag_manually_modified_occurrence`, `sync_occurrence_budget_entry_amount` e `delete_occurrence_budget_entry` hanno ancora `execute` per `public` e `anon` (mai revocato); sono funzioni `returns trigger`, quindi non si possono chiamare direttamente.
 
 ## Sicurezza: RLS a utente unico
 - RLS attiva su tutte le 17 tabelle; una policy `<table>_owner` per `authenticated` (lettura e scrittura purché `auth.uid()` esista).
@@ -181,7 +189,7 @@ Formato: firma, cosa fa, cosa NON fa, errori, sicurezza. **Sicurezza comune** (s
 
 ## Seed e test
 - `database/supabase/seed.sql` (solo locale, mai sul DB vero): 3 conti, 4 macro-aree (una "Ricavi professionali" con `is_professional = true`), 6 voci e 7 categorie. Ripetibile (inserisce solo ciò che manca, per nome tra i non archiviati). Nessun saldo iniziale. Nomi delle macro-aree provvisori.
-- Test pgTAP in `database/supabase/tests/` (18 file, 415 test): vedi `database/README.md`.
+- Test pgTAP in `database/supabase/tests/` (19 file, 441 test): vedi `database/README.md`.
 
 ## Storia
 - Rename in inglese: la migrazione `20261107160400_rename_schema_to_english.sql` ha rinominato tabelle, colonne, enum e valori, vincoli, indici, policy e sequenze create con nomi italiani nelle prime migrazioni (che restano invariate).

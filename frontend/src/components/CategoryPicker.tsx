@@ -11,10 +11,12 @@ interface Props {
   onChange: (value: string) => void
   invalid?: boolean
   describedBy?: string
+  /** Dentro una finestra serve `true`, altrimenti l'elenco non scorre. */
+  modal?: boolean
 }
 
 /** Menu categorie con ricerca dentro il menu: macro-area come intestazione, categoria come riga. */
-export default function CategoryPicker({ id, groups, value, onChange, invalid, describedBy }: Props) {
+export default function CategoryPicker({ id, groups, value, onChange, invalid, describedBy, modal }: Props) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
@@ -32,6 +34,7 @@ export default function CategoryPicker({ id, groups, value, onChange, invalid, d
 
   return (
     <Popover.Root
+      modal={modal}
       open={open}
       onOpenChange={(next) => {
         setOpen(next)

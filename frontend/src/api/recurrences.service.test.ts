@@ -58,7 +58,7 @@ describe('RecurrencesService', () => {
       apply_recurrence: { data: 4, error: null },
     })
     const out = await new RecurrencesService(() => client).createRecurrence(
-      { name: 'TEST-Mutuo', frequency: 'monthly', start_date: '2026-01-31', end_date: '2026-04-30', base_amount: 500, account_id: 1, budget_item_id: 2 },
+      { name: 'TEST-Mutuo', frequency: 'monthly', start_date: '2026-01-31', end_date: '2026-04-30', base_amount: 500, account_id: 1, budget_item_id: 2, category_id: 3 },
       '2026-01-01',
     )
     expect(out.createdCount).toBe(4)
@@ -103,7 +103,7 @@ describe('RecurrencesService', () => {
     const { client } = fakeSupabase({ recurrences: { data: null, error: { code: '23503', message: 'fk' } } })
     await expect(
       new RecurrencesService(() => client).createRecurrence(
-        { name: 'x', frequency: 'monthly', start_date: '2026-01-01', base_amount: 1, account_id: 1, budget_item_id: 1 },
+        { name: 'x', frequency: 'monthly', start_date: '2026-01-01', base_amount: 1, account_id: 1, budget_item_id: 1, category_id: 1 },
         '2026-01-01',
       ),
     ).rejects.toMatchObject({ kind: expect.any(String), message: expect.stringMatching(/[a-z]/) })

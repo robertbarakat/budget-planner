@@ -11,7 +11,7 @@ import RecurrencesSettingsPage from './RecurrencesSettingsPage.tsx'
 
 type Rec = Awaited<ReturnType<typeof recurrencesService.recurrences.list>>[number]
 const recurrence = (id: number, name: string, archived = false): Rec =>
-  ({ id, name, archived, base_amount: 650, frequency: 'monthly', start_date: '2026-01-05', end_date: null, account_id: 1, budget_item_id: 1, created_at: '' }) as Rec
+  ({ id, name, archived, base_amount: 650, frequency: 'monthly', start_date: '2026-01-05', end_date: null, account_id: 1, budget_item_id: 1, category_id: 1, created_at: '' }) as Rec
 
 function setup() {
   render(
@@ -28,6 +28,7 @@ function setup() {
 describe('RecurrencesSettingsPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+    vi.spyOn(classificationService.macroAreas, 'list').mockResolvedValue([])
     vi.spyOn(recurrencesService.recurrences, 'list').mockResolvedValue([recurrence(1, 'TEST-Mutuo'), recurrence(2, 'TEST-Vecchia', true)])
     vi.spyOn(classificationService.budgetItems, 'list').mockResolvedValue([
       { id: 1, name: 'Casa', kind: 'expense', archived: false, sort_order: 0 },
@@ -49,15 +50,14 @@ describe('RecurrencesSettingsPage', () => {
     expect(screen.getByText('TEST-Vecchia')).toBeInTheDocument()
   })
 
-  it('il form non propone voci e conti archiviati e blocca l\'importo non valido', async () => {
+  it('il form non propone categorie di voci archiviate né conti archiviati e blocca l\'importo non valido', async () => {
     const createSpy = vi.spyOn(recurrencesService, 'createRecurrence')
     setup()
     await userEvent.click(await screen.findByRole('button', { name: 'Nuova ricorrenza' }))
-    expect(screen.queryByRole('option', { name: 'Vecchia voce' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: 'Voce senza categorie' })).not.toBeInTheDocument()
     expect(screen.queryByRole('option', { name: 'Conto chiuso' })).not.toBeInTheDocument()
     await userEvent.type(screen.getByLabelText(/Nome/), 'TEST-Nuova')
-    await userEvent.selectOptions(screen.getByLabelText(/Voce di budget/), 'Casa')
+    await userEvent.click(screen.getByRole('button', { name: /Categoria/ }))
+    await userEvent.click(screen.getByRole('option', { name: /Mutuo/ }))
     await userEvent.selectOptions(screen.getByLabelText(/Conto/), 'Bancoposta')
     await userEvent.type(screen.getByLabelText(/Importo base/), '0')
     await userEvent.click(screen.getByRole('button', { name: 'Crea' }))
@@ -72,12 +72,13 @@ describe('RecurrencesSettingsPage', () => {
     setup()
     await userEvent.click(await screen.findByRole('button', { name: 'Nuova ricorrenza' }))
     await userEvent.type(screen.getByLabelText(/Nome/), 'TEST-Nuova')
-    await userEvent.selectOptions(screen.getByLabelText(/Voce di budget/), 'Casa')
+    await userEvent.click(screen.getByRole('button', { name: /Categoria/ }))
+    await userEvent.click(screen.getByRole('option', { name: /Mutuo/ }))
     await userEvent.selectOptions(screen.getByLabelText(/Conto/), 'Bancoposta')
     await userEvent.type(screen.getByLabelText(/Importo base/), '49,90')
     await userEvent.click(screen.getByRole('button', { name: 'Crea' }))
     await waitFor(() => expect(createSpy).toHaveBeenCalled())
-    expect(createSpy.mock.calls[0]?.[0]).toMatchObject({ name: 'TEST-Nuova', base_amount: 49.9, budget_item_id: 1, account_id: 1, end_date: null })
+    expect(createSpy.mock.calls[0]?.[0]).toMatchObject({ name: 'TEST-Nuova', base_amount: 49.9, budget_item_id: 1, category_id: 1, account_id: 1, end_date: null })
     expect(await screen.findByText(/24 scadenze nel budget/)).toBeInTheDocument()
   })
 
@@ -96,6 +97,7 @@ describe('RecurrencesSettingsPage: scadenze', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    vi.spyOn(classificationService.macroAreas, 'list').mockResolvedValue([])
     vi.spyOn(recurrencesService.recurrences, 'list').mockResolvedValue([recurrence(1, 'TEST-Mutuo')])
     vi.spyOn(classificationService.budgetItems, 'list').mockResolvedValue([{ id: 1, name: 'Casa', kind: 'expense', archived: false, sort_order: 0 }] as never)
     vi.spyOn(accountsService.accounts, 'list').mockResolvedValue([{ id: 1, name: 'Bancoposta', archived: false, sort_order: 0 }] as never)

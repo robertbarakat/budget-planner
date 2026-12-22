@@ -1,0 +1,196 @@
+.tree__node,
+.tree__children {
+  list-style: none;
+}
+
+.tree__children {
+  padding: 0;
+}
+
+.tree__node--1 + .tree__node--1 {
+  border-top: 1px solid var(--color-border);
+}
+
+.tree__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.tree__row:hover {
+  background: var(--color-surface-muted);
+}
+
+/* Rientro per livello. */
+.tree__node--2 > .tree__row,
+.tree__add--2 {
+  padding-left: var(--space-9);
+}
+
+.tree__node--3 > .tree__row,
+.tree__add--3 {
+  padding-left: var(--space-11);
+}
+
+.tree__label {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+  min-width: 0;
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.tree__chevron {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: var(--space-10);
+  color: var(--color-text-muted);
+}
+
+.tree__toggle[data-state='open'] .tree__chevron svg {
+  transform: rotate(90deg);
+}
+
+.tree__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tree__node--1 > .tree__row .tree__name {
+  color: var(--color-primary-strong);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.tree__node--2 > .tree__row .tree__name {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+}
+
+.tree__node--3 > .tree__row .tree__name {
+  font-size: var(--font-size-md);
+}
+
+.tree__count {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.tree__actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-6);
+}
+
+.tree__more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-muted);
+}
+
+.tree__menu {
+  z-index: 20;
+  min-width: 12rem;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.tree__menu-item {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-md);
+  outline: none;
+  cursor: pointer;
+}
+
+.tree__menu-item[data-highlighted] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+.tree__edit {
+  flex-wrap: wrap;
+  min-height: var(--target-min);
+}
+
+.tree__edit input {
+  flex: 1;
+  min-width: 8rem;
+  min-height: var(--target-min);
+}
+
+@media (min-width: 768px) {
+  .tree__row {
+    padding-right: var(--space-8);
+  }
+
+  .tree__node--2 > .tree__row,
+  .tree__add--2 {
+    padding-left: var(--space-11);
+  }
+
+  .tree__node--3 > .tree__row,
+  .tree__add--3 {
+    padding-left: var(--space-12);
+  }
+
+  .tree__node--1 > .tree__row .tree__name {
+    font-size: var(--font-size-xl);
+  }
+
+  .tree__node--2 > .tree__row .tree__name {
+    font-size: var(--font-size-lg);
+  }
+
+  .tree__node--3 > .tree__row .tree__name {
+    font-size: var(--font-size-base);
+  }
+}
+
+/* Righe «+ Nuova…»: allineate al nome del livello (dopo la freccia). */
+.tree__add {
+  display: flex;
+  padding-right: var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.tree__add > button {
+  margin-left: var(--space-10);
+}
+
+.tree__heading {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+/* Spazio per il contorno del focus anche sull'ultima riga, dentro il riquadro arrotondato. */
+.tree__add {
+  padding-block: var(--space-2);
+}

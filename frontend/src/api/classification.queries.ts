@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { invalidateAll, createArchivableHooks } from './crud-hooks.ts'
-import { classificationService, type MoveCategoryOptions } from './classification.service.ts'
+import { classificationService } from './classification.service.ts'
 import { queryKeys } from './query-keys.ts'
 
-// Spostare una categoria o cambiare una voce tocca anche i movimenti: li invalidiamo insieme.
-const invalidate = [queryKeys.classification.all, queryKeys.transactions.all, queryKeys.budget.all] as const
+// Spostare una categoria o cambiare una voce tocca anche movimenti, budget e ricorrenze: li invalidiamo insieme.
+const invalidate = [queryKeys.classification.all, queryKeys.transactions.all, queryKeys.budget.all, queryKeys.recurrences.all] as const
 
 const macroAreas = createArchivableHooks({
   service: classificationService.macroAreas,
@@ -48,26 +48,8 @@ export const useReorderCategories = categories.useReorder
 export function useMoveCategoryToBudgetItem() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (args: { categoryId: number; budgetItemId: number; options?: MoveCategoryOptions }) =>
-      classificationService.moveCategoryToBudgetItem(args.categoryId, args.budgetItemId, args.options),
-    onSuccess: () => invalidateAll(queryClient, invalidate),
-  })
-}
-
-/** Quanti movimenti della categoria passerebbero alla voce indicata (lettura al momento, senza cache). */
-export function useCountHistoryToReclassify() {
-  return useMutation({
     mutationFn: (args: { categoryId: number; budgetItemId: number }) =>
-      classificationService.countHistoryToReclassify(args.categoryId, args.budgetItemId),
-  })
-}
-
-/** Riclassifica lo storico di una categoria (solo su scelta esplicita dell'utente). */
-export function useReclassifyCategoryHistory() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (args: { categoryId: number; budgetItemId: number }) =>
-      classificationService.reclassifyCategoryHistory(args.categoryId, args.budgetItemId),
+      classificationService.moveCategoryToBudgetItem(args.categoryId, args.budgetItemId),
     onSuccess: () => invalidateAll(queryClient, invalidate),
   })
 }

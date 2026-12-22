@@ -64,12 +64,12 @@ select b.id, v.y, v.m, v.a from public.budget_items b
 insert into public.closed_months (year, month) values (2026, 1), (2026, 2), (2026, 3);
 
 -- Ricorrenze: mutuo a termine (scadenze 10/4 già passata, 10/5 e 10/6 residue), abbonamento senza fine, una archiviata
-insert into public.recurrences (name, budget_item_id, account_id, base_amount, frequency, start_date, end_date)
-  select 't_rec_mutuo', b.id, a.id, 300, 'monthly', date '2026-01-10', date '2026-06-10' from public.budget_items b, public.accounts a where b.name = 't_mutuo' and a.name = 't_conto';
-insert into public.recurrences (name, budget_item_id, account_id, base_amount, frequency, start_date)
-  select 't_rec_abbonamento', b.id, a.id, 10, 'monthly', date '2026-01-01' from public.budget_items b, public.accounts a where b.name = 't_cibo' and a.name = 't_conto';
-insert into public.recurrences (name, budget_item_id, account_id, base_amount, frequency, start_date, archived)
-  select 't_rec_archiviata', b.id, a.id, 5, 'monthly', date '2026-01-01', true from public.budget_items b, public.accounts a where b.name = 't_cibo' and a.name = 't_conto';
+insert into public.recurrences (name, budget_item_id, category_id, account_id, base_amount, frequency, start_date, end_date)
+  select 't_rec_mutuo', b.id, (select min(c.id) from public.categories c where c.budget_item_id = b.id), a.id, 300, 'monthly', date '2026-01-10', date '2026-06-10' from public.budget_items b, public.accounts a where b.name = 't_mutuo' and a.name = 't_conto';
+insert into public.recurrences (name, budget_item_id, category_id, account_id, base_amount, frequency, start_date)
+  select 't_rec_abbonamento', b.id, (select min(c.id) from public.categories c where c.budget_item_id = b.id), a.id, 10, 'monthly', date '2026-01-01' from public.budget_items b, public.accounts a where b.name = 't_cibo' and a.name = 't_conto';
+insert into public.recurrences (name, budget_item_id, category_id, account_id, base_amount, frequency, start_date, archived)
+  select 't_rec_archiviata', b.id, (select min(c.id) from public.categories c where c.budget_item_id = b.id), a.id, 5, 'monthly', date '2026-01-01', true from public.budget_items b, public.accounts a where b.name = 't_cibo' and a.name = 't_conto';
 insert into public.recurrence_occurrences (recurrence_id, due_date, amount)
   select r.id, d.due, 300 from public.recurrences r, (values (date '2026-04-10'), (date '2026-05-10'), (date '2026-06-10')) as d(due) where r.name = 't_rec_mutuo';
 insert into public.recurrence_occurrences (recurrence_id, due_date, amount)

@@ -279,14 +279,14 @@ isOneToOne: false
                   ]
                 },"recurrences": {
                   Row: {
-                    "account_id": number,"archived": boolean,"base_amount": number,"budget_item_id": number,"created_at": string,"end_date": string | null,"frequency": Database["public"]['Enums']["recurrence_frequency"],"id": number,"name": string,"start_date": string
+                    "account_id": number,"archived": boolean,"base_amount": number,"budget_item_id": number,"category_id": number,"created_at": string,"end_date": string | null,"frequency": Database["public"]['Enums']["recurrence_frequency"],"id": number,"name": string,"start_date": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id": number,"archived"?: boolean,"base_amount": number,"budget_item_id": number,"created_at"?: string,"end_date"?: string | null,"frequency": Database["public"]['Enums']["recurrence_frequency"],"id"?: never,"name": string,"start_date": string
+                    "account_id": number,"archived"?: boolean,"base_amount": number,"budget_item_id": number,"category_id": number,"created_at"?: string,"end_date"?: string | null,"frequency": Database["public"]['Enums']["recurrence_frequency"],"id"?: never,"name": string,"start_date": string
                   }
                   Update: {
-                    "account_id"?: number,"archived"?: boolean,"base_amount"?: number,"budget_item_id"?: number,"created_at"?: string,"end_date"?: string | null,"frequency"?: Database["public"]['Enums']["recurrence_frequency"],"id"?: never,"name"?: string,"start_date"?: string
+                    "account_id"?: number,"archived"?: boolean,"base_amount"?: number,"budget_item_id"?: number,"category_id"?: number,"created_at"?: string,"end_date"?: string | null,"frequency"?: Database["public"]['Enums']["recurrence_frequency"],"id"?: never,"name"?: string,"start_date"?: string
                   }
                   Relationships: [
                     {
@@ -301,6 +301,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "budget_items"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recurrences_category_item_fkey"
+      columns: ["category_id","budget_item_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["id","budget_item_id"]
     }
                   ]
                 },"revenue_forecasts": {
@@ -399,6 +405,9 @@ isOneToOne: false
 { Args: { "p_from": string,"p_to": string }; Returns: {
               "actual": number,"budget_item": string,"budget_item_id": number,"category": string,"category_id": number,"is_closed": boolean,"is_tax": boolean,"kind": string,"macro_area": string,"macro_area_id": number,"month": number,"planned": number,"year": number
             }[]
+                           },
+"move_category":
+{ Args: { "p_budget_item_id": number,"p_category_id": number }; Returns: undefined
                            },
 "reclassify_category_history":
 { Args: { "p_budget_item_id": number,"p_category_id": number,"p_from_date"?: string,"p_to_date"?: string }; Returns: number
