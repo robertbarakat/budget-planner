@@ -1,6 +1,6 @@
 # Schema del database
 
-Dettaglio di riferimento, allineato alle 48 migrazioni in `database/supabase/migrations`. Si aggiorna a ogni migrazione (regole in `database/CLAUDE.md`). La mappa generale sta in `docs/architettura.md`; qui solo il dettaglio.
+Dettaglio di riferimento, allineato alle 49 migrazioni in `database/supabase/migrations`. Si aggiorna a ogni migrazione (regole in `database/CLAUDE.md`). La mappa generale sta in `docs/architettura.md`; qui solo il dettaglio.
 Importi `numeric(12,2)` (salvo dove indicato), date `date`. **Tutti gli identificatori sono in inglese**; l'italiano sta solo nei dati (seed) e nei testi per l'utente (il frontend traduce gli enum). Glossario italiano -> inglese in `docs/specifica.md`, sezione 2.
 
 Tabelle (17): `macro_areas`, `budget_items`, `categories`, `accounts`, `opening_balances`, `transactions`, `budget_entries`, `recurrences`, `recurrence_occurrences`, `closed_months`, `revenue_forecasts`, `tax_parameters`, `installment_plans`, `installments`, `installment_lines`, `f24_deadlines`, `insights`.
@@ -47,7 +47,7 @@ Tabelle (17): `macro_areas`, `budget_items`, `categories`, `accounts`, `opening_
 | `recurrences` | id, name, budget_item_id, category_id, account_id, base_amount, frequency, start_date, end_date, archived | `end_date >= start_date`; FK RESTRICT |
 | `recurrence_occurrences` | id, recurrence_id, due_date, amount, budget_entry_id, transaction_id, registered_at, is_manually_modified | `unique (recurrence_id, due_date)`; importo indipendente dal base; FK RESTRICT (`transaction_id`: `ON DELETE SET NULL`); indice parziale `recurrence_occurrences_unregistered_idx` su `due_date` dove `registered_at is null` |
 
-`category_id` `not null`; la coppia (`category_id`, `budget_item_id`) è vincolata a `categories (id, budget_item_id)` con `on update cascade` (`recurrences_category_item_fkey`): una categoria di un'altra voce è impossibile e, spostando la categoria, la ricorrenza la segue. Trigger `recurrences_sync_classification` (cambio di voce o categoria: le scadenze non ancora registrate seguono) e `categories_prevent_archiving` (una categoria con una ricorrenza in corso non si archivia). Lo stesso vale per voce e macro-area: `budget_items_prevent_archiving` e `macro_areas_prevent_archiving`.
+`category_id` `not null`; la coppia (`category_id`, `budget_item_id`) è vincolata a `categories (id, budget_item_id)` con `on update cascade` (`recurrences_category_item_fkey`): una categoria di un'altra voce è impossibile e, spostando la categoria, la ricorrenza la segue. Trigger `recurrences_sync_classification` (cambio di voce o categoria: le scadenze non ancora registrate seguono) e `categories_prevent_archiving` (una categoria con una ricorrenza in corso non si archivia). Lo stesso vale per voce e macro-area: `budget_items_prevent_archiving` e `macro_areas_prevent_archiving`. Al contrario, `recurrences_prevent_archived_target` impedisce di creare, ripristinare o prolungare una ricorrenza sotto un elemento archiviato.
 
 `frequency` (enum `recurrence_frequency`): `monthly`, `bimonthly`, `quarterly`, `semiannual`, `annual`.
 `is_manually_modified boolean not null default false`: la imposta il trigger `recurrence_occurrences_flag_modified` quando cambia `amount`.
@@ -179,7 +179,7 @@ Formato: firma, cosa fa, cosa NON fa, errori, sicurezza. **Sicurezza comune** (s
 - **NON fa**: non scrive; non ha il previsto per categoria (`category_planned` lo dichiara).
 
 ### Funzioni trigger
-`revenue_forecasts_sync_trigger`, `sync_revenue_forecast_entry`, `delete_collected_revenue_forecasts` (vedi Previsioni di incasso e Mesi chiusi), `flag_manually_modified_occurrence`, `sync_occurrence_budget_entry_amount`, `delete_occurrence_budget_entry` (vedi Ricorrenze). Totale funzioni nel DB: 19. Eccezione alla sicurezza comune: `revenue_forecasts_sync_trigger`, `flag_manually_modified_occurrence`, `sync_occurrence_budget_entry_amount` e `delete_occurrence_budget_entry` hanno ancora `execute` per `public` e `anon` (mai revocato); sono funzioni `returns trigger`, quindi non si possono chiamare direttamente.
+`revenue_forecasts_sync_trigger`, `sync_revenue_forecast_entry`, `delete_collected_revenue_forecasts` (vedi Previsioni di incasso e Mesi chiusi), `flag_manually_modified_occurrence`, `sync_occurrence_budget_entry_amount`, `delete_occurrence_budget_entry` (vedi Ricorrenze). Totale funzioni nel DB: 20. Eccezione alla sicurezza comune: `revenue_forecasts_sync_trigger`, `flag_manually_modified_occurrence`, `sync_occurrence_budget_entry_amount` e `delete_occurrence_budget_entry` hanno ancora `execute` per `public` e `anon` (mai revocato); sono funzioni `returns trigger`, quindi non si possono chiamare direttamente.
 
 ## Sicurezza: RLS a utente unico
 - RLS attiva su tutte le 17 tabelle; una policy `<table>_owner` per `authenticated` (lettura e scrittura purché `auth.uid()` esista).
@@ -189,7 +189,7 @@ Formato: firma, cosa fa, cosa NON fa, errori, sicurezza. **Sicurezza comune** (s
 
 ## Seed e test
 - `database/supabase/seed.sql` (solo locale, mai sul DB vero): 3 conti, 4 macro-aree (una "Ricavi professionali" con `is_professional = true`), 6 voci e 7 categorie. Ripetibile (inserisce solo ciò che manca, per nome tra i non archiviati). Nessun saldo iniziale. Nomi delle macro-aree provvisori.
-- Test pgTAP in `database/supabase/tests/` (20 file, 449 test): vedi `database/README.md`.
+- Test pgTAP in `database/supabase/tests/` (21 file, 458 test): vedi `database/README.md`.
 
 ## Storia
 - Rename in inglese: la migrazione `20261107160400_rename_schema_to_english.sql` ha rinominato tabelle, colonne, enum e valori, vincoli, indici, policy e sequenze create con nomi italiani nelle prime migrazioni (che restano invariate).

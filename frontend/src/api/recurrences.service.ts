@@ -1,9 +1,23 @@
 import { generateRecurrenceDueDates, type Recurrence, type RecurrenceOccurrence } from 'budget-planner-shared'
+import { AppError } from './api-error.ts'
 import { BaseService, unwrap, type InsertOf, type UpdateOf } from './base-service.ts'
 import { getSupabase, type TypedSupabaseClient } from './supabase.ts'
 
 /** Mesi di scadenze generate in anticipo quando la ricorrenza non ha una data di fine (da confermare). */
 export const RECURRENCE_HORIZON_MONTHS = 24
+
+/** Il database rifiuta una ricorrenza sotto un elemento archiviato: qui si spiega cosa fare. */
+async function explainArchived<T>(save: Promise<T>): Promise<T> {
+  try {
+    return await save
+  } catch (error) {
+    const cause = error instanceof AppError ? (error.cause as { message?: string } | undefined) : undefined
+    if (error instanceof AppError && cause?.message?.includes('archiviata')) {
+      throw new AppError('invalid', error.code, error.cause, 'La categoria, la voce o il gruppo è archiviato: ripristinalo o scegli un\'altra categoria.')
+    }
+    throw error
+  }
+}
 
 export interface RegenerationResult {
   createdCount: number
@@ -67,7 +81,7 @@ export class RecurrencesService {
     values: InsertOf<'recurrences'>,
     referenceDate: string,
   ): Promise<{ recurrence: Recurrence; createdCount: number }> {
-    const recurrence = await this.recurrences.create(values)
+    const recurrence = await explainArchived(this.recurrences.create(values))
     const createdCount = await this.applyRecurrence(recurrence.id, this.dueDatesOf(recurrence, referenceDate))
     return { recurrence, createdCount }
   }
@@ -81,7 +95,7 @@ export class RecurrencesService {
     values: UpdateOf<'recurrences'>,
     today: string,
   ): Promise<{ recurrence: Recurrence; result: RegenerationResult }> {
-    const recurrence = await this.recurrences.update(recurrenceId, values)
+    const recurrence = await explainArchived(this.recurrences.update(recurrenceId, values))
     const result = await this.regenerateOccurrences(recurrence.id, this.dueDatesOf(recurrence, today), today)
     return { recurrence, result }
   }

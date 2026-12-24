@@ -109,6 +109,14 @@ describe('RecurrencesService', () => {
     ).rejects.toMatchObject({ kind: expect.any(String), message: expect.stringMatching(/[a-z]/) })
   })
 
+  it('spiega cosa fare se la ricorrenza punta a un elemento archiviato', async () => {
+    const { client } = fakeSupabase({ recurrences: { data: null, error: { code: '22023', message: 'Ricorrenza su una categoria, voce o macro-area archiviata' } } })
+    await expect(new RecurrencesService(() => client).updateRecurrence(1, { end_date: null }, '2026-01-01')).rejects.toMatchObject({
+      kind: 'invalid',
+      message: expect.stringContaining('ripristinalo'),
+    })
+  })
+
   it('restoreOccurrenceAmount rimette l\'importo base e poi toglie il segno "modificata"', async () => {
     const { client, calls } = fakeSupabase({ data: { id: 11 }, error: null })
     await new RecurrencesService(() => client).restoreOccurrenceAmount(11, 100.5)
