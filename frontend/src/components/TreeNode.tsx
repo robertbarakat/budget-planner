@@ -5,6 +5,9 @@ import { ChevronIcon, MoreIcon } from './icons.tsx'
 import { minWidthQuery } from '../styles/breakpoints.ts'
 import { useMediaQuery } from '../lib/use-media-query.ts'
 import './TreeNode.css'
+import Form from './Form.tsx'
+import Button from './Button.tsx'
+import { useAction } from '../lib/use-action.ts'
 
 export type TreeLevel = 1 | 2 | 3
 
@@ -27,7 +30,7 @@ export interface TreeNodeProps {
 interface Action {
   label: string
   quiet?: boolean
-  run: () => void
+  run: () => unknown
 }
 
 /**
@@ -53,6 +56,9 @@ export default function TreeNode({ level, name, archived, count, onRename, onArc
     setEditing(false)
   }
 
+  // Un'azione per volta sulla riga: niente doppio «Archivia».
+  const [runAction, acting] = useAction((action: Action) => action.run())
+
   const actions: Action[] = [
     {
       label: 'Rinomina',
@@ -63,7 +69,7 @@ export default function TreeNode({ level, name, archived, count, onRename, onArc
       },
     },
     ...(onMove && !archived ? [{ label: 'Sposta', run: onMove }] : []),
-    { label: archived ? 'Ripristina' : 'Archivia', quiet: true, run: () => void onArchive(!archived).catch(() => undefined) },
+    { label: archived ? 'Ripristina' : 'Archivia', quiet: true, run: () => onArchive(!archived) },
   ]
 
   const label = (
@@ -78,19 +84,19 @@ export default function TreeNode({ level, name, archived, count, onRename, onArc
     <Collapsible.Root asChild open={open} onOpenChange={onOpenChange}>
       <li className={`tree__node tree__node--${level}`}>
         {editing ? (
-          <form
+          <Form
             className="tree__row tree__edit"
             onSubmit={save}
             onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
           >
             <input aria-label={`Nome di ${name}`} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
-            <button type="submit" className="text-link">
+            <Button type="submit" variant="link">
               Salva
-            </button>
+            </Button>
             <button type="button" className="text-link text-link--quiet" onClick={() => setEditing(false)}>
               Annulla
             </button>
-          </form>
+          </Form>
         ) : (
           <div className="tree__row">
             {expandable ? (
@@ -117,7 +123,8 @@ export default function TreeNode({ level, name, archived, count, onRename, onArc
                     type="button"
                     className={action.quiet ? 'text-link text-link--quiet' : 'text-link'}
                     aria-label={`${action.label} ${name}`}
-                    onClick={action.run}
+                    disabled={acting}
+                    onClick={() => runAction(action)}
                   >
                     {action.label}
                   </button>
@@ -139,7 +146,7 @@ export default function TreeNode({ level, name, archived, count, onRename, onArc
                     }}
                   >
                     {actions.map((action) => (
-                      <DropdownMenu.Item key={action.label} className="tree__menu-item" onSelect={action.run}>
+                      <DropdownMenu.Item key={action.label} className="tree__menu-item" disabled={acting} onSelect={() => runAction(action)}>
                         {action.label}
                       </DropdownMenu.Item>
                     ))}

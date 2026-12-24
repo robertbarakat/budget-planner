@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { AlertDialog } from 'radix-ui'
 import type { Recurrence } from 'budget-planner-shared'
 import { useAccounts } from '../../api/accounts.queries.ts'
 import { useBudgetItems, useCategories, useMacroAreas } from '../../api/classification.queries.ts'
@@ -11,7 +10,6 @@ import {
 } from '../../api/recurrences.queries.ts'
 import Amount from '../../components/Amount.tsx'
 import Button from '../../components/Button.tsx'
-import '../../components/MonthCloseDialog.css'
 import RecurrenceOccurrencesDialog from '../../components/RecurrenceOccurrencesDialog.tsx'
 import RecurrenceFormDialog from '../../components/RecurrenceFormDialog.tsx'
 import { useSnackbar } from '../../components/Snackbar.tsx'
@@ -20,6 +18,9 @@ import { emptyRecurrenceForm, frequencyLabel, type RecurrenceFormState } from '.
 import './RecurrencesSettingsPage.css'
 import './settings.css'
 import { categoryGroups } from '../use-transaction-form-options.ts'
+import ConfirmDialog from '../../components/ConfirmDialog.tsx'
+import { loadStatus } from '../../lib/query-status.ts'
+import LoadState from '../../components/LoadState.tsx'
 
 const ORDER = [{ column: 'sort_order' as const }, { column: 'id' as const }]
 
@@ -49,7 +50,7 @@ export default function RecurrencesSettingsPage() {
   const [showArchived, setShowArchived] = useState(false)
   const [toArchive, setToArchive] = useState<Recurrence | null>(null)
 
-  const queries = [recurrences, budgetItems, accounts, categories, macroAreas]
+  const status = loadStatus(recurrences, budgetItems, accounts, categories, macroAreas)
   const itemName = new Map((budgetItems.data ?? []).map((item) => [item.id, item.name]))
   const itemKind = new Map((budgetItems.data ?? []).map((item) => [item.id, item.kind]))
   const categoryName = new Map((categories.data ?? []).map((category) => [category.id, category.name]))
@@ -66,13 +67,8 @@ export default function RecurrencesSettingsPage() {
 
   async function confirmArchive() {
     if (!toArchive) return
-    try {
-      await archive.mutateAsync({ recurrenceId: toArchive.id, today: todayIso() })
-      showSuccess(`${toArchive.name} archiviata: le scadenze passate restano.`)
-      setToArchive(null)
-    } catch {
-      // L'errore è già alla snackbar.
-    }
+    await archive.mutateAsync({ recurrenceId: toArchive.id, today: todayIso() })
+    showSuccess(`${toArchive.name} archiviata: le scadenze passate restano.`)
   }
 
   const newChoices = choicesFor()
@@ -80,10 +76,8 @@ export default function RecurrencesSettingsPage() {
   return (
     <main className="settings">
       <h1>Ricorrenze</h1>
-      {queries.some((q) => q.isPending) ? (
-        <p role="status" className="settings__status">Caricamento…</p>
-      ) : queries.some((q) => q.isError) ? (
-        <p role="alert" className="settings__status">Non riesco a leggere le ricorrenze. Riprova più tardi.</p>
+      {status !== 'ready' ? (
+        <LoadState status={status} error="Non riesco a leggere le ricorrenze. Riprova più tardi." className="settings__status" />
       ) : (
         <>
           {(newChoices.groups.length === 0 || newChoices.accounts.length === 0) && (
@@ -159,23 +153,14 @@ export default function RecurrencesSettingsPage() {
           )}
         </>
       )}
-      <AlertDialog.Root open={toArchive !== null} onOpenChange={(next) => !next && !archive.isPending && setToArchive(null)}>
-        <AlertDialog.Portal>
-          <AlertDialog.Overlay className="month-close__overlay" />
-          <AlertDialog.Content className="month-close__dialog">
-            <AlertDialog.Title className="month-close__title">Archiviare {toArchive?.name}?</AlertDialog.Title>
-            <AlertDialog.Description className="month-close__text">
-              Le scadenze future non modificate a mano vengono eliminate dal budget; quelle passate e quelle modificate restano.
-            </AlertDialog.Description>
-            <div className="month-close__actions">
-              <Button onClick={confirmArchive} loading={archive.isPending}>Archivia</Button>
-              <AlertDialog.Cancel asChild>
-                <Button variant="secondary" disabled={archive.isPending}>Annulla</Button>
-              </AlertDialog.Cancel>
-            </div>
-          </AlertDialog.Content>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>
+      <ConfirmDialog
+        open={toArchive !== null}
+        onOpenChange={(open) => !open && setToArchive(null)}
+        title={<>Archiviare {toArchive?.name}?</>}
+        description="Le scadenze future non modificate a mano vengono eliminate dal budget; quelle passate e quelle modificate restano."
+        confirmLabel="Archivia"
+        onConfirm={confirmArchive}
+      />
     </main>
   )
 }

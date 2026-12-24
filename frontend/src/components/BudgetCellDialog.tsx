@@ -6,6 +6,7 @@ import { formatAmount } from '../lib/format-amount.ts'
 import Button from './Button.tsx'
 import Field from './Field.tsx'
 import './BudgetCellDialog.css'
+import Form from './Form.tsx'
 
 export interface BudgetCellDialogProps {
   /** Il pulsante che apre la finestra (la cella). */
@@ -100,7 +101,7 @@ export default function BudgetCellDialog({ trigger, title, kind, entries, onSave
           {manual.length > 1 && (
             <p className="budget-cell-dialog__text">Ci sono {manual.length} righe manuali: salvando diventano una sola.</p>
           )}
-          <form className="budget-cell-dialog__form" onSubmit={submit} noValidate>
+          <Form className="budget-cell-dialog__form" onSubmit={submit}>
             <Field label="Importo previsto manuale (€)" error={error}>
               {(control) => (
                 <input
@@ -129,7 +130,7 @@ export default function BudgetCellDialog({ trigger, title, kind, entries, onSave
                 <Button variant="secondary">Annulla</Button>
               </Dialog.Close>
             </div>
-          </form>
+          </Form>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

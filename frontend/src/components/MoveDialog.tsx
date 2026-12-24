@@ -3,6 +3,7 @@ import { Dialog } from 'radix-ui'
 import Button from './Button.tsx'
 import Field from './Field.tsx'
 import './MoveDialog.css'
+import { useAction } from '../lib/use-action.ts'
 
 export interface MoveOption {
   id: number
@@ -33,18 +34,10 @@ export interface MoveDialogProps {
 /** Finestra per spostare un elemento: scelta della destinazione e conferma. Si monta quando serve. */
 export default function MoveDialog({ title, description, fieldLabel, groups, notice, blocked, onConfirm, onClose }: MoveDialogProps) {
   const [target, setTarget] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  async function confirm() {
-    setBusy(true)
-    try {
-      await onConfirm(Number(target))
-      onClose()
-    } catch {
-      // L'errore arriva dalla snackbar; la finestra resta aperta per riprovare.
-      setBusy(false)
-    }
-  }
+  const [confirm, busy] = useAction(async () => {
+    await onConfirm(Number(target))
+    onClose()
+  })
 
   return (
     <Dialog.Root open onOpenChange={(open) => !open && !busy && onClose()}>

@@ -1,6 +1,7 @@
 import { useYearOpeningBalances } from './accounts.queries.ts'
 import { useBudgetEntries, useClosedMonths } from './budget.queries.ts'
 import { useYearTransactions } from './transactions.queries.ts'
+import { loadStatus } from '../lib/query-status.ts'
 
 /**
  * Dati di un anno per le viste: righe di budget, movimenti, mesi chiusi e saldi iniziali.
@@ -18,8 +19,7 @@ export function useYearData(year: number) {
     transactions: transactions.data,
     closedMonths: closedMonths.data,
     openingBalances: openingBalances.data,
-    isLoading: queries.some((q) => q.isLoading),
-    isError: queries.some((q) => q.isError),
+    status: loadStatus(...queries),
     isReady: queries.every((q) => q.data !== undefined),
   }
 }

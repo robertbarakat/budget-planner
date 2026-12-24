@@ -12,10 +12,10 @@ import {
   type TaxSummaryParameters,
 } from '../lib/tax-summary.ts'
 import type { RowOf } from '../api/base-service.ts'
+import { loadStatus, type LoadStatus } from '../lib/query-status.ts'
 
 export interface TaxSummaryState {
-  isError: boolean
-  isPending: boolean
+  status: LoadStatus
   /** Parametri dell'anno (null se mancano o sono incompleti). */
   parameters: TaxSummaryParameters | null
   /** Riepilogo dell'anno; null se mancano i parametri o i dati non sono ancora arrivati. */
@@ -86,5 +86,5 @@ export function useTaxSummary(year: number): TaxSummaryState {
     return { parameters: current, summary }
   }, [year, parameters.data, previousParameters.data, data, previousData, deadlines.data, installments.data, plans.data, categories.data, budgetItems.data, macroAreas.data])
 
-  return { isError: queries.some((q) => q.isError) || data.isError || previousData.isError, isPending: queries.some((q) => q.isPending) || data.isLoading || previousData.isLoading, ...state }
+  return { status: loadStatus(...queries, data.status, previousData.status), ...state }
 }

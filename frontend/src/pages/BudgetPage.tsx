@@ -13,6 +13,9 @@ import '../components/DataGrid.css'
 import './BudgetPage.css'
 import DisclosureButton from '../components/DisclosureButton.tsx'
 import EditableBudgetCell from '../components/EditableBudgetCell.tsx'
+import Button from '../components/Button.tsx'
+import { loadStatus } from '../lib/query-status.ts'
+import LoadState from '../components/LoadState.tsx'
 
 const MONTHS = monthOptions()
 const COLLAPSED_KEY = 'budget.collapsedAreas'
@@ -88,7 +91,7 @@ export default function BudgetPage() {
     const to = 'before' in target ? ids.indexOf(target.before) : Math.max(0, Math.min(ids.length, from + target.offset))
     if (to < 0) return
     ids.splice(to, 0, id)
-    reorder.mutate({ orderedIds: ids, currentOrder: Object.fromEntries(rows.map((r) => [r.id, r.sort_order])) })
+    return reorder.mutateAsync({ orderedIds: ids, currentOrder: Object.fromEntries(rows.map((r) => [r.id, r.sort_order])) })
   }
   const { showSuccess } = useSnackbar()
   const saveCell = (budgetItemId: number, month: number, categoryId: number | null = null) => async (amount: number | null) => {
@@ -96,8 +99,7 @@ export default function BudgetPage() {
     showSuccess(amount === null ? 'Riga manuale eliminata.' : 'Budget salvato.')
   }
 
-  const queries = [macroAreas, budgetItems, entries, categoriesQuery]
-  const yearError = data.isError
+  const status = loadStatus(macroAreas, budgetItems, entries, categoriesQuery, data.status === 'error' ? 'error' : 'ready')
   const grid = useMemo(() => {
     if (!macroAreas.data || !budgetItems.data || !entries.data || !categoriesQuery.data) return null
     return buildBudgetGrid(
@@ -187,14 +189,8 @@ export default function BudgetPage() {
           </span>
         )}
       </div>
-      {queries.some((q) => q.isError) || yearError ? (
-        <p role="alert" className="budget-page__status">
-          Non riesco a leggere il budget. Riprova più tardi.
-        </p>
-      ) : !grid ? (
-        <p role="status" className="budget-page__status">
-          Caricamento…
-        </p>
+      {status !== 'ready' || !grid ? (
+        <LoadState status={status} error="Non riesco a leggere il budget. Riprova più tardi." className="budget-page__status" />
       ) : grid.groups.length === 0 ? (
         <p className="budget-page__status">Nessuna voce di budget: creale in Impostazioni.</p>
       ) : isMobile ? (
@@ -329,7 +325,7 @@ export default function BudgetPage() {
                 onDragOver={(event) => dragId !== null && event.preventDefault()}
                 onDrop={(event) => {
                   event.preventDefault()
-                  if (dragId !== null && dragId !== group.macroAreaId) moveArea(dragId, { before: group.macroAreaId })
+                  if (dragId !== null && dragId !== group.macroAreaId) void moveArea(dragId, { before: group.macroAreaId })?.catch(() => undefined)
                   setDragId(null)
                 }}
                 className={dragId === group.macroAreaId ? 'budget-page__dragging' : undefined}
@@ -361,17 +357,17 @@ export default function BudgetPage() {
                         {group.archived ? `${group.name} (archiviata)` : group.name}
                       </button>
                       <span className="budget-area__move">
-                        <button type="button" aria-label={`Sposta su ${group.name}`} disabled={groupIndex === 0} onClick={() => moveArea(group.macroAreaId, { offset: -1 })}>
+                        <Button variant="plain" aria-label={`Sposta su ${group.name}`} disabled={groupIndex === 0} onClick={() => moveArea(group.macroAreaId, { offset: -1 })}>
                           ↑
-                        </button>
-                        <button
-                          type="button"
+                        </Button>
+                        <Button
+                          variant="plain"
                           aria-label={`Sposta giù ${group.name}`}
                           disabled={groupIndex === grid.groups.length - 1}
                           onClick={() => moveArea(group.macroAreaId, { offset: 1 })}
                         >
                           ↓
-                        </button>
+                        </Button>
                       </span>
                     </span>
                   </div>

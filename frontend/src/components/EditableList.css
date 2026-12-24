@@ -142,40 +142,6 @@
   color: var(--color-text-muted);
 }
 
-.editable-list__overlay {
-  position: fixed;
-  z-index: 20;
-  inset: 0;
-  background: var(--color-text);
-  opacity: 0.4;
-}
-
-.editable-list__dialog {
-  position: fixed;
-  z-index: 20;
-  top: 50%;
-  left: 50%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-7);
-  width: calc(100% - var(--space-11));
-  max-width: calc(var(--sidebar-width) * 2);
-  padding: var(--space-10);
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-lg);
-  transform: translate(-50%, -50%);
-}
-
-.editable-list__dialog-title {
-  font-size: var(--font-size-xl);
-}
-
-.editable-list__dialog-text {
-  color: var(--color-text-muted);
-}
-
-/* Da tablet in su aggiunta e azioni stanno sulla stessa riga */
 @media (min-width: 768px) {
   .editable-list__add {
     flex-direction: row;

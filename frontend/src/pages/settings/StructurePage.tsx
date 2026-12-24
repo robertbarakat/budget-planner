@@ -21,6 +21,10 @@ import TreeNode from '../../components/TreeNode.tsx'
 import MoveDialog from '../../components/MoveDialog.tsx'
 import { useSnackbar } from '../../components/Snackbar.tsx'
 import { todayIso } from '../../lib/dates.ts'
+import Form from '../../components/Form.tsx'
+import Button from '../../components/Button.tsx'
+import { loadStatus } from '../../lib/query-status.ts'
+import LoadState from '../../components/LoadState.tsx'
 
 type Kind = 'income' | 'expense'
 
@@ -51,15 +55,15 @@ function AddName({ label, level, onAdd }: { label: string; level?: 2 | 3; onAdd:
   }
   return (
     <Wrapper className={className}>
-      <form className="structure__edit" onSubmit={submit}>
+      <Form className="structure__edit" onSubmit={submit}>
         <input aria-label={label} placeholder="Nome" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-        <button type="submit" className="text-link">
+        <Button type="submit" variant="link">
           Aggiungi
-        </button>
+        </Button>
         <button type="button" className="text-link text-link--quiet" onClick={() => setOpen(false)}>
           Annulla
         </button>
-      </form>
+      </Form>
     </Wrapper>
   )
 }
@@ -90,7 +94,7 @@ export default function StructurePage() {
   const [kind, setKind] = useState<Kind>('expense')
   const [showArchived, setShowArchived] = useState(false)
 
-  const queries = [macroAreas, budgetItems, categories]
+  const status = loadStatus(macroAreas, budgetItems, categories)
   const items = budgetItems.data ?? []
   const cats = categories.data ?? []
   const nextOrder = (rows: { sort_order: number }[]) => rows.reduce((max, r) => Math.max(max, r.sort_order), -1) + 1
@@ -230,14 +234,8 @@ export default function StructurePage() {
         ))}
       </div>
       <p className="settings__status">{current.hint} Tocca un nome per aprirlo.</p>
-      {queries.some((q) => q.isPending) ? (
-        <p role="status" className="settings__status">
-          Caricamento…
-        </p>
-      ) : queries.some((q) => q.isError) ? (
-        <p role="alert" className="settings__status">
-          Non riesco a leggere i dati. Riprova più tardi.
-        </p>
+      {status !== 'ready' ? (
+        <LoadState status={status} error="Non riesco a leggere i dati. Riprova più tardi." className="settings__status" />
       ) : (
         <>
           <AddName label="Nuovo gruppo" onAdd={(name) => createArea.mutateAsync({ name, sort_order: nextOrder(macroAreas.data ?? []) })} />

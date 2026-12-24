@@ -9,6 +9,10 @@ import { monthOptions } from '../../lib/months.ts'
 import { parseNumber, proposeCollection } from '../../lib/revenue-forecast.ts'
 import './ClientsSettingsPage.css'
 import './settings.css'
+import Form from '../../components/Form.tsx'
+import ConfirmDialog from '../../components/ConfirmDialog.tsx'
+import { loadStatus } from '../../lib/query-status.ts'
+import LoadState from '../../components/LoadState.tsx'
 
 const MONTHS = monthOptions()
 
@@ -18,7 +22,7 @@ export default function ClientsSettingsPage() {
   const forecasts = useRevenueForecasts({ orderBy: [{ column: 'collection_year' }, { column: 'collection_month' }, { column: 'id' }] })
   const create = useCreateRevenueForecast()
   const remove = useDeleteRevenueForecast()
-  const { showError, showSuccess } = useSnackbar()
+  const { showSuccess } = useSnackbar()
 
   const today = new Date()
   const [clientId, setClientId] = useState('')
@@ -28,6 +32,7 @@ export default function ClientsSettingsPage() {
   const [daysText, setDaysText] = useState('')
   const [rateText, setRateText] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<{ id: number; name: string } | null>(null)
 
   // I clienti sono le voci della macro-area professionale: una voce nuova compare qui da sola.
   const clients = useMemo(() => {
@@ -36,6 +41,7 @@ export default function ClientsSettingsPage() {
   }, [macroAreas.data, budgetItems.data])
   const clientName = (id: number) => budgetItems.data?.find((item) => item.id === id)?.name ?? '—'
   const rows = forecasts.data ?? []
+  const status = loadStatus(macroAreas, budgetItems, forecasts)
 
   const proposed = proposeCollection(
     workYear,
@@ -70,23 +76,19 @@ export default function ClientsSettingsPage() {
     }
   }
 
-  async function removeRow(id: number) {
-    try {
-      await remove.mutateAsync(id)
-    } catch {
-      showError('Non sono riuscito a eliminare la previsione.')
-    }
-  }
-
   return (
     <main className="settings clients-settings">
       <h1>Clienti</h1>
       <p className="settings__status">
         I clienti sono le voci di «Ricavi professionali». Ogni riga è n giorni × tariffa: finisce come previsione nel mese di incasso.
       </p>
+      {status !== 'ready' ? (
+        <LoadState status={status} error="Non riesco a leggere clienti e previsioni. Riprova più tardi." className="settings__status" />
+      ) : (
+        <>
       {clients.length === 0 && <p className="settings__status">Nessun cliente: aggiungi una voce in «Ricavi professionali».</p>}
 
-      <form className="clients-settings__form" onSubmit={submit} noValidate>
+      <Form className="clients-settings__form" onSubmit={submit}>
         <Field label="Cliente" required>
           {(p) => (
             <select {...p} value={clientId} onChange={(e) => { setClientId(e.target.value); setCollection(null) }}>
@@ -131,7 +133,7 @@ export default function ClientsSettingsPage() {
         </div>
         {error && <p role="alert" className="clients-settings__error">{error}</p>}
         <Button type="submit" loading={create.isPending}>Aggiungi previsione</Button>
-      </form>
+      </Form>
 
       <h2>Previsioni inserite</h2>
       {rows.length === 0 ? (
@@ -145,13 +147,28 @@ export default function ClientsSettingsPage() {
                 {row.days} gg × {row.daily_rate} € · competenza {MONTHS[row.work_month - 1]?.label} {row.work_year} · incasso {MONTHS[row.collection_month - 1]?.label} {row.collection_year}
               </span>
               <Amount value={row.days * row.daily_rate} colored={false} />
-              <button type="button" className="clients-settings__remove" onClick={() => removeRow(row.id)} aria-label={`Elimina previsione ${clientName(row.budget_item_id)}`}>
+              <button type="button" className="clients-settings__remove" onClick={() => setPendingDelete({ id: row.id, name: clientName(row.budget_item_id) })} aria-label={`Elimina previsione ${clientName(row.budget_item_id)}`}>
                 Elimina
               </button>
             </li>
           ))}
         </ul>
       )}
+        </>
+      )}
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+        title={<>Eliminare la previsione di {pendingDelete?.name}?</>}
+        description="La previsione sparisce anche dal Budget. L'eliminazione non si può annullare."
+        confirmLabel="Elimina"
+        destructive
+        onConfirm={async () => {
+          if (!pendingDelete) return
+          await remove.mutateAsync(pendingDelete.id)
+          showSuccess('Previsione eliminata.')
+        }}
+      />
     </main>
   )
 }

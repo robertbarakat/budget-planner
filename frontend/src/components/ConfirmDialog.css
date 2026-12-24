@@ -1,4 +1,4 @@
-.month-close__overlay {
+.confirm__overlay {
   position: fixed;
   z-index: 20;
   inset: 0;
@@ -6,7 +6,7 @@
   opacity: 0.4;
 }
 
-.month-close__dialog {
+.confirm__dialog {
   position: fixed;
   z-index: 20;
   top: 50%;
@@ -25,17 +25,17 @@
   transform: translate(-50%, -50%);
 }
 
-.month-close__title {
+.confirm__title {
   font-size: var(--font-size-xl);
 }
 
-.month-close__text {
+.confirm__text {
   color: var(--color-text-muted);
 }
 
-.month-close__actions {
+.confirm__actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-4);
 }
-

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import {
   validateTransactionForm,
   type CategorizedValues,
@@ -14,6 +14,7 @@ import ActionBar from './ActionBar.tsx'
 import CategoryPicker from './CategoryPicker.tsx'
 import Field from './Field.tsx'
 import './TransactionForm.css'
+import Form from './Form.tsx'
 
 export interface AccountOption {
   id: number
@@ -74,9 +75,6 @@ export default function TransactionForm({ accounts, categoryGroups, initial, sub
   }))
   const formId = useId()
   const [errors, setErrors] = useState<TransactionFormErrors>({})
-  // Blocca il secondo invio anche nello stesso istante del primo, prima che `busy` si aggiorni.
-  const submitting = useRef(false)
-
   const isTransfer = state.type === 'transfer'
   const groups = categoryGroups.filter((group) => group.kind === state.type)
   const accountOptions = [...accounts].sort((x, y) => x.name.localeCompare(y.name, 'it')).map((account) => ({ value: String(account.id), label: account.name }))
@@ -102,7 +100,7 @@ export default function TransactionForm({ accounts, categoryGroups, initial, sub
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (busy || submitting.current) return
+    if (busy) return
     const result = validateTransactionForm(state)
     if (!result.ok) {
       setErrors(result.errors)
@@ -121,16 +119,11 @@ export default function TransactionForm({ accounts, categoryGroups, initial, sub
       }
       payload = { ...result.values, budgetItemId: group.budgetItemId }
     }
-    submitting.current = true
-    try {
-      await onSubmit(payload)
-    } finally {
-      submitting.current = false
-    }
+    await onSubmit(payload)
   }
 
   return (
-    <form id={formId} className="transaction-form" onSubmit={submit} noValidate>
+    <Form id={formId} className="transaction-form" onSubmit={submit}>
       <ChoiceChips
         label="Tipo di movimento"
         segmented
@@ -219,7 +212,7 @@ export default function TransactionForm({ accounts, categoryGroups, initial, sub
           {submitLabel ?? SUBMIT_LABEL[state.type]}
         </Button>
       </ActionBar>
-    </form>
+    </Form>
   )
 }
 

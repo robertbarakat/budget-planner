@@ -6,6 +6,7 @@ import Button from '../components/Button.tsx'
 import Field from '../components/Field.tsx'
 import { paths } from '../paths.ts'
 import './LoginPage.css'
+import Form from '../components/Form.tsx'
 
 export default function LoginPage() {
   const { status, signIn } = useSession()
@@ -37,7 +38,7 @@ export default function LoginPage() {
 
   return (
     <main className="login">
-      <form className="login__card" onSubmit={onSubmit} noValidate>
+      <Form className="login__card" onSubmit={onSubmit}>
         <h1 className="login__title">Accedi</h1>
         <p className="login__intro">Budget e cassa</p>
         <Field label="Email" required error={fieldErrors.email}>
@@ -74,7 +75,7 @@ export default function LoginPage() {
         <Button type="submit" loading={loading}>
           Accedi
         </Button>
-      </form>
+      </Form>
     </main>
   )
 }

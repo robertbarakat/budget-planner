@@ -34,6 +34,14 @@ describe('Snackbar', () => {
     expect(toast.closest('.snackbar')!.querySelector('.snackbar__icon')).toHaveTextContent('✓')
   })
 
+  it('lo stesso errore arrivato più volte si mostra una volta sola', async () => {
+    render(<SnackbarProvider><Trigger /></SnackbarProvider>)
+    await userEvent.click(screen.getByRole('button', { name: 'errore' }))
+    await userEvent.click(screen.getByRole('button', { name: 'errore' }))
+    await screen.findByText(/Qualcosa non va\./)
+    expect(document.querySelectorAll('.snackbar')).toHaveLength(1)
+  })
+
   it('si chiude con il pulsante "Chiudi notifica"', async () => {
     render(<SnackbarProvider><Trigger /></SnackbarProvider>)
     await userEvent.click(screen.getByRole('button', { name: 'errore' }))

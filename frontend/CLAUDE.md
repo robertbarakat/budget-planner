@@ -5,6 +5,7 @@ React + Vite + TypeScript, lint con Oxlint. Comandi, cartelle e mappa rotta -> p
 ## Librerie
 - Dati dal server: React Query (cache, stati di caricamento ed errore). Stato locale (grafica, preferenze salvate in locale): Jotai.
 - Componenti interattivi accessibili (modali, menu, select, toast): Radix UI (pacchetto `radix-ui`), senza stile proprio; lo stile è in CSS con i token.
+- Pezzi comuni da riusare: `Button` e `Form` (niente doppio invio: `onClick`/`onSubmit` restituiscono la promessa), `ConfirmDialog` (conferme), `LoadState` con `loadStatus` (caricamento, offline, errore).
 - Niente Axios: i dati passano da `@supabase/supabase-js`.
 
 ## Stile

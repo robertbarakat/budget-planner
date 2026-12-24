@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { RecurrencesService } from './recurrences.service.ts'
 import { fakeSupabase } from './test-utils.ts'
 
@@ -124,5 +124,16 @@ describe('RecurrencesService', () => {
       { amount: 100.5 },
       { is_manually_modified: false },
     ])
+  })
+})
+
+describe('createRecurrence, se le scadenze non si creano', () => {
+  it('toglie la ricorrenza appena inserita, così riprovando non si duplica', async () => {
+    const service = new RecurrencesService(() => fakeSupabase({}).client)
+    vi.spyOn(service.recurrences, 'create').mockResolvedValue({ id: 9, frequency: 'monthly', start_date: '2026-01-01', end_date: '2026-03-01' } as never)
+    const remove = vi.spyOn(service.recurrences, 'remove').mockResolvedValue()
+    vi.spyOn(service, 'applyRecurrence').mockRejectedValue(new Error('no'))
+    await expect(service.createRecurrence({} as never, '2026-01-01')).rejects.toThrow('no')
+    expect(remove).toHaveBeenCalledWith(9)
   })
 })

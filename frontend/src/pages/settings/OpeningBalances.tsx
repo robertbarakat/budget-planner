@@ -6,6 +6,10 @@ import Field from '../../components/Field.tsx'
 import { useSnackbar } from '../../components/Snackbar.tsx'
 import { parseAmount } from '../../lib/parse-amount.ts'
 import './OpeningBalances.css'
+import Form from '../../components/Form.tsx'
+import Button from '../../components/Button.tsx'
+import { loadStatus } from '../../lib/query-status.ts'
+import LoadState from '../../components/LoadState.tsx'
 
 interface AccountLike {
   id: number
@@ -55,14 +59,8 @@ export default function OpeningBalances({ accounts }: { accounts: AccountLike[] 
         </Field>
       </div>
 
-      {balances.isPending ? (
-        <p role="status" className="settings__status">
-          Caricamento…
-        </p>
-      ) : balances.isError ? (
-        <p role="alert" className="settings__status">
-          Non riesco a leggere i saldi iniziali. Riprova più tardi.
-        </p>
+      {loadStatus(balances) !== 'ready' ? (
+        <LoadState status={loadStatus(balances)} error="Non riesco a leggere i saldi iniziali. Riprova più tardi." className="settings__status" />
       ) : shown.length === 0 ? (
         <p className="settings__status">Nessun conto: aggiungine uno qui sopra.</p>
       ) : (
@@ -128,7 +126,7 @@ function BalanceForm({ account, year, balance }: { account: AccountLike; year: n
   }
 
   return (
-    <form className="opening-balances__row" onSubmit={onSubmit} noValidate>
+    <Form className="opening-balances__row" onSubmit={onSubmit}>
       <div className="opening-balances__field">
         <Field label={`Saldo iniziale ${account.name}`} error={error}>
           {(p) => (
@@ -137,12 +135,12 @@ function BalanceForm({ account, year, balance }: { account: AccountLike; year: n
         </Field>
       </div>
       <span className="opening-balances__source">{balance ? SOURCE_LABEL[balance.source] : 'Non impostato'}</span>
-      <button type="submit" className="text-link" disabled={save.isPending} aria-label={`Salva saldo iniziale ${account.name}`}>
+      <Button type="submit" variant="link" aria-label={`Salva saldo iniziale ${account.name}`}>
         Salva
-      </button>
+      </Button>
       <button type="button" className="text-link text-link--quiet" onClick={() => setEditing(false)}>
         Annulla
       </button>
-    </form>
+    </Form>
   )
 }

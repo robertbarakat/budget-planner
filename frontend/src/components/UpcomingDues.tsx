@@ -7,6 +7,8 @@ import { buildUpcomingDues, upcomingRange, UPCOMING_WINDOW_DAYS } from '../lib/u
 import AmountRow from './AmountRow.tsx'
 import './UpcomingDues.css'
 import SectionTitle from './SectionTitle.tsx'
+import { loadStatus } from '../lib/query-status.ts'
+import LoadState from './LoadState.tsx'
 
 /** Scheda "Prossime scadenze" della Home: scadenze delle ricorrenze nei prossimi giorni, più le scadute non registrate. */
 export default function UpcomingDues() {
@@ -17,9 +19,7 @@ export default function UpcomingDues() {
   const budgetItems = useBudgetItems()
   const f24 = useF24Deadlines()
 
-  const queries = [occurrences, recurrences, budgetItems, f24]
-  const loading = queries.some((q) => q.isPending)
-  const failed = queries.some((q) => q.isError)
+  const status = loadStatus(occurrences, recurrences, budgetItems, f24)
   const kinds = new Map((budgetItems.data ?? []).map((item) => [item.id, item.kind]))
   const rows = buildUpcomingDues({
     occurrences: occurrences.data ?? [],
@@ -42,10 +42,8 @@ export default function UpcomingDues() {
       <SectionTitle id="upcoming-title" >
         Prossime scadenze
       </SectionTitle>
-      {loading ? (
-        <p role="status" className="upcoming__note">Caricamento…</p>
-      ) : failed ? (
-        <p role="alert" className="upcoming__note">Non riesco a leggere le scadenze. Riprova più tardi.</p>
+      {status !== 'ready' ? (
+        <LoadState status={status} error="Non riesco a leggere le scadenze. Riprova più tardi." className="upcoming__note" />
       ) : items.length === 0 ? (
         <p className="upcoming__note">Nessuna scadenza nei prossimi {UPCOMING_WINDOW_DAYS} giorni.</p>
       ) : (

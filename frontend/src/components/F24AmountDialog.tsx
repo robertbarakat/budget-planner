@@ -24,21 +24,21 @@ export default function F24AmountDialog({ id, label, amount, manual = false }: F
   const update = useUpdateF24Deadline()
   const { showSuccess } = useSnackbar()
 
-  function confirm() {
+  async function confirm() {
     const value = parseAmount(text)
     if (value === null || value <= 0) {
       setError('Inserisci un importo maggiore di zero.')
       return
     }
-    update.mutate(
-      { id, values: { amount: value, is_amount_manual: true } },
-      {
-        onSuccess: () => {
-          setOpen(false)
-          showSuccess('Importo aggiornato.')
-        },
-      },
-    )
+    await update.mutateAsync({ id, values: { amount: value, is_amount_manual: true } })
+    setOpen(false)
+    showSuccess('Importo aggiornato.')
+  }
+
+  async function backToComputed() {
+    await update.mutateAsync({ id, values: { is_amount_manual: false } })
+    setOpen(false)
+    showSuccess('Torna al calcolo: si aggiorna con «Genera dal calcolo».')
   }
 
   return (
@@ -61,21 +61,12 @@ export default function F24AmountDialog({ id, label, amount, manual = false }: F
             {(p) => <input {...p} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} />}
           </Field>
           {manual && (
-            <button
-              type="button"
-              className="text-link"
-              onClick={() =>
-                update.mutate(
-                  { id, values: { is_amount_manual: false } },
-                  { onSuccess: () => { setOpen(false); showSuccess('Torna al calcolo: si aggiorna con «Genera dal calcolo».') } },
-                )
-              }
-            >
+            <Button variant="link" onClick={backToComputed}>
               Torna al calcolo
-            </button>
+            </Button>
           )}
           <div className="move-dialog__actions">
-            <Button onClick={confirm} loading={update.isPending}>Salva</Button>
+            <Button onClick={confirm}>Salva</Button>
             <Dialog.Close asChild>
               <Button variant="secondary">Annulla</Button>
             </Dialog.Close>

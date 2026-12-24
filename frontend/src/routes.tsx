@@ -21,11 +21,13 @@ import ClientsSettingsPage from './pages/settings/ClientsSettingsPage.tsx'
 import RecurrencesSettingsPage from './pages/settings/RecurrencesSettingsPage.tsx'
 import TaxParametersPage from './pages/settings/TaxParametersPage.tsx'
 import StructurePage from './pages/settings/StructurePage.tsx'
+import CrashPage from './pages/CrashPage.tsx'
 
 // Unico file delle rotte (gli indirizzi stanno in paths.ts).
 export const routes: RouteObject[] = [
-  { path: '/login', element: <LoginPage /> },
+  { path: '/login', element: <LoginPage />, errorElement: <CrashPage /> },
   {
+    errorElement: <CrashPage />,
     element: <RequireAuth />,
     children: [
       {

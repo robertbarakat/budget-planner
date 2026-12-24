@@ -13,6 +13,7 @@ import type { CategoryGroup } from './TransactionForm.tsx'
 import Field from './Field.tsx'
 import './MoveDialog.css'
 import './RecurrenceFormDialog.css'
+import Form from './Form.tsx'
 
 export interface RecurrenceChoice {
   id: number
@@ -90,7 +91,7 @@ export default function RecurrenceFormDialog({
           <Dialog.Description className="move-dialog__text">
             {description ?? 'Le scadenze diventano righe di budget e, alla data, il movimento si registra da solo.'}
           </Dialog.Description>
-          <form className="recurrence-dialog__form" onSubmit={submit} noValidate>
+          <Form className="recurrence-dialog__form" onSubmit={submit}>
             <Field label="Nome" error={errors.name} required>
               {(p) => <input {...p} type="text" autoComplete="off" value={state.name} onChange={(e) => update('name', e.target.value)} />}
             </Field>
@@ -146,7 +147,7 @@ export default function RecurrenceFormDialog({
                 <Button variant="secondary" disabled={busy}>Annulla</Button>
               </Dialog.Close>
             </div>
-          </form>
+          </Form>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

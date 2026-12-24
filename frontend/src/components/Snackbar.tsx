@@ -30,7 +30,10 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
   const [messages, setMessages] = useState<SnackbarMessage[]>([])
 
   const show = useCallback((kind: SnackbarKind, message: string) => {
-    setMessages((current) => [...current, { id: nextId++, kind, message }])
+    // Lo stesso messaggio si mostra una volta sola: più letture fallite insieme non riempiono lo schermo.
+    setMessages((current) =>
+      current.some((m) => m.kind === kind && m.message === message) ? current : [...current, { id: nextId++, kind, message }],
+    )
   }, [])
   const api = useMemo<SnackbarApi>(
     () => ({ showError: (m) => show('error', m), showSuccess: (m) => show('success', m) }),

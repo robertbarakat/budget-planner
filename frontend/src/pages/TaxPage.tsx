@@ -8,6 +8,7 @@ import { paths } from '../paths.ts'
 import { useTaxSummary } from './use-tax-summary.ts'
 import './TaxPage.css'
 import { formatDate } from '../lib/dates.ts'
+import LoadState from '../components/LoadState.tsx'
 
 function LineAmount({ line }: { line: TaxLine }) {
   return (
@@ -20,17 +21,15 @@ function LineAmount({ line }: { line: TaxLine }) {
 
 export default function TaxPage() {
   const [year, setYear] = useState(() => new Date().getFullYear())
-  const { summary, isError: failed, isPending: loading } = useTaxSummary(year)
+  const { summary, status } = useTaxSummary(year)
 
   return (
     <main className="tax-page">
       <h1>Tasse e contributi</h1>
       <TaxNav />
       <YearSelector year={year} onChange={setYear} />
-      {failed ? (
-        <p role="alert" className="tax-page__note">Non riesco a leggere i dati fiscali. Riprova più tardi.</p>
-      ) : loading ? (
-        <p role="status" className="tax-page__note">Caricamento…</p>
+      {status !== 'ready' ? (
+        <LoadState status={status} error="Non riesco a leggere i dati fiscali. Riprova più tardi." className="tax-page__note" />
       ) : !summary ? (
         <section className="tax-page__empty">
           <h2>Mancano i parametri fiscali del {year}</h2>

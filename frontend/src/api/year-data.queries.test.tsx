@@ -42,7 +42,7 @@ describe('useYearData', () => {
     expect(accountsService.openingBalances.list).toHaveBeenCalledTimes(1)
   })
 
-  it('un altro anno rilegge, e un errore segna isError', async () => {
+  it('un altro anno rilegge, e un errore segna lo stato', async () => {
     vi.spyOn(transactionsService, 'listForYear').mockImplementation(async (year) => {
       if (year === 2027) throw new AppError('network', null, undefined, 'Rete assente.')
       return []
@@ -51,6 +51,6 @@ describe('useYearData', () => {
     const { result, rerender } = renderHook(({ year }) => useYearData(year), { wrapper: w, initialProps: { year: 2026 } })
     await waitFor(() => expect(result.current.isReady).toBe(true))
     rerender({ year: 2027 })
-    await waitFor(() => expect(result.current.isError).toBe(true))
+    await waitFor(() => expect(result.current.status).toBe('error'))
   })
 })

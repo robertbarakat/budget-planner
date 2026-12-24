@@ -4,6 +4,8 @@ import AmountRow from './AmountRow.tsx'
 import { todayIso } from '../lib/dates.ts'
 import './CurrentBalances.css'
 import SectionTitle from './SectionTitle.tsx'
+import { loadStatus } from '../lib/query-status.ts'
+import LoadState from './LoadState.tsx'
 
 interface AccountLike {
   id: number
@@ -40,14 +42,8 @@ export default function CurrentBalances({ accounts, title = 'Saldo corrente', hi
           Saldo iniziale {year} più i movimenti dell&apos;anno fino a oggi. Se un conto non ha il saldo iniziale, parte da zero.
         </p>
       )}
-      {balances.isPending ? (
-        <p role="status" className="current-balances__status">
-          Caricamento…
-        </p>
-      ) : balances.isError || !data ? (
-        <p role="alert" className="current-balances__status">
-          Non riesco a calcolare i saldi. Riprova più tardi.
-        </p>
+      {loadStatus(balances) !== 'ready' || !data ? (
+        <LoadState status={loadStatus(balances)} error="Non riesco a calcolare i saldi. Riprova più tardi." className="current-balances__status" />
       ) : shown.length === 0 ? (
         <p className="current-balances__status">Nessun conto.</p>
       ) : (

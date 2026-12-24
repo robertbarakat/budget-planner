@@ -10,11 +10,12 @@ import { buildCashFlow, shareRows } from '../lib/cash-flow.ts'
 import { buildMonthStatuses } from '../lib/month-status.ts'
 import { useYearInputs } from './use-year-inputs.ts'
 import './CashFlowPage.css'
+import LoadState from '../components/LoadState.tsx'
 
 export default function CashFlowPage() {
   const [period, setPeriod] = usePeriod('none')
   const { year } = period
-  const { inputs, isError } = useYearInputs(year)
+  const { inputs, status } = useYearInputs(year)
   const categories = useCategories()
 
   const view = useMemo(() => {
@@ -56,14 +57,8 @@ export default function CashFlowPage() {
       <h1>Analisi</h1>
       <AnalysisNav />
       <PeriodSelector period={period} onChange={setPeriod} monthMode="none" />
-      {isError ? (
-        <p role="alert" className="cash-flow-page__note">
-          Non riesco a leggere il flusso di cassa. Riprova più tardi.
-        </p>
-      ) : !view ? (
-        <p role="status" className="cash-flow-page__note">
-          Caricamento…
-        </p>
+      {status !== 'ready' || !view ? (
+        <LoadState status={status} error="Non riesco a leggere il flusso di cassa. Riprova più tardi." className="cash-flow-page__note" />
       ) : (
         <>
           <div className="cash-flow-page__balances">

@@ -1,6 +1,7 @@
 import { useAccounts } from '../api/accounts.queries.ts'
 import { useBudgetItems, useCategories, useMacroAreas } from '../api/classification.queries.ts'
 import type { AccountOption, CategoryGroup } from '../components/TransactionForm.tsx'
+import { loadStatus } from '../lib/query-status.ts'
 
 interface Keep {
   /** Conti già usati dal movimento che si sta modificando: restano scegliibili anche se archiviati. */
@@ -58,7 +59,6 @@ export function useTransactionFormOptions(keep: Keep = {}) {
   return {
     accounts: accountOptions,
     groups,
-    isPending: queries.some((query) => query.isPending),
-    isError: queries.some((query) => query.isError),
+    status: loadStatus(...queries),
   }
 }

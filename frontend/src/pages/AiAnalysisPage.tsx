@@ -5,6 +5,8 @@ import ChoiceChips from '../components/ChoiceChips.tsx'
 import { NATURES, NATURE_LABELS, parseAnalysis, type AnalysisIdea, type AnalysisItem } from '../lib/analysis-payload.ts'
 import { formatAbsoluteAmount } from '../lib/format-amount.ts'
 import './AiAnalysisPage.css'
+import { loadStatus } from '../lib/query-status.ts'
+import LoadState from '../components/LoadState.tsx'
 
 const dateFormat = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })
 const monthFormat = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -56,6 +58,7 @@ function IdeaList({ title, note, ideas }: { title: string; note: string; ideas: 
 /** Analisi IA: sempre l'ultima analisi (reale dei mesi chiusi). Lo storico resta nel database. */
 export default function AiAnalysisPage() {
   const insights = useInsights()
+  const status = loadStatus(insights)
   const rows = insights.data ?? []
   const [filter, setFilter] = useState('all')
   const row = rows[0]
@@ -68,14 +71,8 @@ export default function AiAnalysisPage() {
     <main className="ai-analysis">
       <h1>Analisi</h1>
       <AnalysisNav />
-      {insights.isError ? (
-        <p role="alert" className="ai-analysis__note">
-          Non riesco a leggere le analisi. Riprova più tardi.
-        </p>
-      ) : insights.isLoading ? (
-        <p role="status" className="ai-analysis__note">
-          Caricamento…
-        </p>
+      {status !== 'ready' ? (
+        <LoadState status={status} error="Non riesco a leggere le analisi. Riprova più tardi." className="ai-analysis__note" />
       ) : !row ? (
         <section className="ai-analysis__card" aria-label="Analisi IA">
           <p className="ai-analysis__note">Nessuna analisi ancora. La prima arriva il 2 del mese, dopo la chiusura dell'ultimo mese.</p>

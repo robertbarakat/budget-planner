@@ -14,6 +14,9 @@ import { formatDate } from '../lib/dates.ts'
 import { useSnackbar } from './Snackbar.tsx'
 import './MoveDialog.css'
 import './RecurrenceOccurrencesDialog.css'
+import Form from './Form.tsx'
+import { loadStatus } from '../lib/query-status.ts'
+import LoadState from './LoadState.tsx'
 
 export interface RecurrenceOccurrencesDialogProps {
   recurrence: Recurrence
@@ -81,7 +84,7 @@ function OccurrenceRow({ occurrence, recurrence, kind }: RowProps) {
         <Amount value={sign * occurrence.amount} explicitPlus={kind === 'income'} />
       </div>
       {editing ? (
-        <form className="occurrences__form" onSubmit={save} noValidate>
+        <Form className="occurrences__form" onSubmit={save}>
           <Field label={`Importo del ${formatDate(occurrence.due_date)} (€)`} error={error} required>
             {(p) => (
               <input {...p} type="text" inputMode="decimal" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
@@ -91,7 +94,7 @@ function OccurrenceRow({ occurrence, recurrence, kind }: RowProps) {
             <Button type="submit" loading={change.isPending}>Salva</Button>
             <Button variant="secondary" disabled={change.isPending} onClick={() => setEditing(false)}>Annulla</Button>
           </div>
-        </form>
+        </Form>
       ) : (
         <div className="occurrences__actions">
           <Button variant="secondary" aria-label={`Modifica la scadenza del ${formatDate(occurrence.due_date)}`} onClick={startEditing}>
@@ -101,7 +104,6 @@ function OccurrenceRow({ occurrence, recurrence, kind }: RowProps) {
             <Button
               variant="secondary"
               aria-label={`Ripristina l'importo base della scadenza del ${formatDate(occurrence.due_date)}`}
-              loading={restore.isPending}
               onClick={restoreBase}
             >
               Ripristina base
@@ -131,10 +133,8 @@ export default function RecurrenceOccurrencesDialog({ recurrence, kind }: Recurr
           <Dialog.Description className="move-dialog__text">
             Cambi l'importo di una scadenza senza toccare le altre né l'importo base ({kind === 'income' ? 'entrata' : 'spesa'}).
           </Dialog.Description>
-          {occurrences.isPending ? (
-            <p role="status">Caricamento…</p>
-          ) : occurrences.isError ? (
-            <p role="alert">Non riesco a leggere le scadenze. Riprova più tardi.</p>
+          {loadStatus(occurrences) !== 'ready' ? (
+            <LoadState status={loadStatus(occurrences)} error="Non riesco a leggere le scadenze. Riprova più tardi." />
           ) : rows.length === 0 ? (
             <p>Nessuna scadenza.</p>
           ) : (

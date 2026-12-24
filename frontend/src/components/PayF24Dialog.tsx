@@ -25,7 +25,6 @@ export default function PayF24Dialog({ deadlines, installmentById, itemByRole, c
   const [open, setOpen] = useState(false)
   const [date, setDate] = useState(todayIso())
   const [accountId, setAccountId] = useState('')
-  const [busy, setBusy] = useState(false)
   const accounts = useAccounts()
   const create = useCreateTransaction()
   const link = useLinkDeadlineToTransaction()
@@ -35,7 +34,6 @@ export default function PayF24Dialog({ deadlines, installmentById, itemByRole, c
 
   async function confirm() {
     if (!('movements' in plan) || accountId === '') return
-    setBusy(true)
     try {
       for (const movement of plan.movements) {
         const created = await create.mutateAsync({
@@ -53,8 +51,6 @@ export default function PayF24Dialog({ deadlines, installmentById, itemByRole, c
       showSuccess(`F24 del ${formatDate(dueDate)} registrato: ${plan.movements.length} movimenti.`)
     } catch {
       // L'errore arriva dalla snackbar; i movimenti già creati restano e la scadenza si può ricollegare dal calendario.
-    } finally {
-      setBusy(false)
     }
   }
 
@@ -95,7 +91,7 @@ export default function PayF24Dialog({ deadlines, installmentById, itemByRole, c
             )}
           </Field>
           <div className="move-dialog__actions">
-            <Button onClick={() => void confirm()} loading={busy} disabled={'error' in plan || accountId === '' || date === ''}>
+            <Button onClick={confirm} disabled={'error' in plan || accountId === '' || date === ''}>
               Conferma
             </Button>
             <Dialog.Close asChild>

@@ -8,6 +8,7 @@ import { useSnackbar } from '../components/Snackbar.tsx'
 import TransactionForm from '../components/TransactionForm.tsx'
 import { useTransactionFormOptions } from './use-transaction-form-options.ts'
 import './NewTransactionPage.css'
+import LoadState from '../components/LoadState.tsx'
 
 const SAVED_MESSAGE = { expense: 'Spesa salvata.', income: 'Entrata salvata.', transfer: 'Trasferimento salvato.' } as const
 
@@ -22,7 +23,7 @@ export default function NewTransactionPage() {
   const navigate = useNavigate()
   // Dal calendario F24 (Registra versamento): al salvataggio il movimento si collega alla scadenza.
   const deadlineId = readDeadlineId(searchParams)
-  const prefill = options.isPending || options.isError ? null : readDuePrefill(searchParams, options.groups, options.accounts.map((a) => a.id))
+  const prefill = options.status !== 'ready' ? null : readDuePrefill(searchParams, options.groups, options.accounts.map((a) => a.id))
 
   return (
     <main className="new-transaction">
@@ -35,14 +36,8 @@ export default function NewTransactionPage() {
           </Link>
         </p>
       )}
-      {options.isPending ? (
-        <p role="status" className="new-transaction__status">
-          Caricamento…
-        </p>
-      ) : options.isError ? (
-        <p role="alert" className="new-transaction__status">
-          Non riesco a leggere conti e categorie. Riprova più tardi.
-        </p>
+      {options.status !== 'ready' ? (
+        <LoadState status={options.status} error="Non riesco a leggere conti e categorie. Riprova più tardi." className="new-transaction__status" />
       ) : (
         <TransactionForm
           key={prefill ? 'due' : 'blank'}

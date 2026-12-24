@@ -7,6 +7,8 @@ import { paths } from '../paths.ts'
 import AmountRow from './AmountRow.tsx'
 import './RecentTransactions.css'
 import SectionTitle from './SectionTitle.tsx'
+import { loadStatus } from '../lib/query-status.ts'
+import LoadState from './LoadState.tsx'
 
 const COUNT = 5
 const TYPE_LABEL = { expense: 'Spesa', income: 'Entrata', transfer: 'Trasferimento' } as const
@@ -20,22 +22,15 @@ export default function RecentTransactions() {
 
   const accountName = new Map((accounts.data ?? []).map((a) => [a.id, a.name]))
   const categoryName = new Map((categories.data ?? []).map((c) => [c.id, c.name]))
-  const loading = transactions.isPending || accounts.isPending || categories.isPending
-  const failed = transactions.isError || accounts.isError || categories.isError
+  const status = loadStatus(transactions, accounts, categories)
 
   return (
     <section className="recent" aria-labelledby="recent-title">
       <SectionTitle id="recent-title" >
         Ultime registrazioni
       </SectionTitle>
-      {loading ? (
-        <p role="status" className="recent__note">
-          Caricamento…
-        </p>
-      ) : failed ? (
-        <p role="alert" className="recent__note">
-          Non riesco a leggere i movimenti. Riprova più tardi.
-        </p>
+      {status !== 'ready' ? (
+        <LoadState status={status} error="Non riesco a leggere i movimenti. Riprova più tardi." className="recent__note" />
       ) : (transactions.data ?? []).length === 0 ? (
         <p className="recent__note">Nessun movimento registrato.</p>
       ) : (

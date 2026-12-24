@@ -12,12 +12,14 @@ import { monthName } from '../lib/months.ts'
 import { useYearInputs } from './use-year-inputs.ts'
 import './HomePage.css'
 import SectionTitle from '../components/SectionTitle.tsx'
+import { loadStatus } from '../lib/query-status.ts'
+import LoadState from '../components/LoadState.tsx'
 
 export default function HomePage() {
   const now = new Date()
   const year = now.getFullYear()
   const month = now.getMonth() + 1
-  const { inputs, isError } = useYearInputs(year)
+  const { inputs, status } = useYearInputs(year)
   const accounts = useAccounts()
 
   const summary = useMemo(() => {
@@ -46,14 +48,8 @@ export default function HomePage() {
           {summary && <MonthStatusBadge closed={summary.isClosed} />}
         </p>
       </header>
-      {isError ? (
-        <p role="alert" className="home-page__note">
-          Non riesco a leggere i dati. Riprova più tardi.
-        </p>
-      ) : !summary ? (
-        <p role="status" className="home-page__note">
-          Caricamento…
-        </p>
+      {status !== 'ready' || !summary ? (
+        <LoadState status={status} error="Non riesco a leggere i dati. Riprova più tardi." className="home-page__note" />
       ) : (
         <>
           <section className="home-card home-card--wide" aria-labelledby="home-cash-title">
@@ -133,10 +129,8 @@ export default function HomePage() {
           </section>
         </>
       )}
-      {accounts.isError ? (
-        <p role="alert" className="home-page__note">
-          Non riesco a leggere i conti. Riprova più tardi.
-        </p>
+      {loadStatus(accounts) !== 'ready' ? (
+        <LoadState status={loadStatus(accounts)} error="Non riesco a leggere i conti. Riprova più tardi." className="home-page__note" />
       ) : (
         <div className="home-card home-card--plain">
           <CurrentBalances accounts={accounts.data ?? []} title="Conti" hideNote />

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useBudgetItems, useMacroAreas } from '../api/classification.queries.ts'
 import { useYearData } from '../api/year-data.queries.ts'
 import type { BudgetItemInput, EntryInput, MacroAreaInput, TransactionInput } from '../lib/macro-areas.ts'
+import { loadStatus, type LoadStatus } from '../lib/query-status.ts'
 
 export interface YearInputs {
   areas: MacroAreaInput[]
@@ -17,11 +18,11 @@ export interface YearInputs {
  * Dati di un anno nella forma richiesta dalle funzioni di `src/lib/` (viste cronologica, macro-aree, Home).
  * Una sola mappatura dalle righe del database, così le viste partono dagli stessi numeri.
  */
-export function useYearInputs(year: number): { inputs: YearInputs | null; isError: boolean } {
+export function useYearInputs(year: number): { inputs: YearInputs | null; status: LoadStatus } {
   const data = useYearData(year)
   const areas = useMacroAreas()
   const items = useBudgetItems()
-  const isError = data.isError || areas.isError || items.isError
+  const status = loadStatus(data.status, areas, items)
 
   const inputs = useMemo((): YearInputs | null => {
     if (!data.isReady || !areas.data || !items.data || !data.entries || !data.transactions || !data.closedMonths || !data.openingBalances) {
@@ -50,5 +51,5 @@ export function useYearInputs(year: number): { inputs: YearInputs | null; isErro
     }
   }, [data.isReady, data.entries, data.transactions, data.closedMonths, data.openingBalances, areas.data, items.data])
 
-  return { inputs, isError }
+  return { inputs, status }
 }

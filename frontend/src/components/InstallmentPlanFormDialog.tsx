@@ -17,6 +17,7 @@ import Field from './Field.tsx'
 import { useSnackbar } from './Snackbar.tsx'
 import './InstallmentPlanFormDialog.css'
 import './MoveDialog.css'
+import Form from './Form.tsx'
 
 const TAX_TYPES = Object.keys(taxTypeLabels) as (keyof typeof taxTypeLabels)[]
 const euro = (n: number) => n.toFixed(2).replace('.', ',')
@@ -80,19 +81,14 @@ export default function InstallmentPlanFormDialog({ edit }: { edit?: EditablePla
     return [...byNumber.entries()].map(([number, v]) => ({ number, ...v }))
   }, [result])
 
-  function submit(event: React.FormEvent) {
-    event.preventDefault()
+  async function submit() {
     if (!('values' in result)) return
     const v = result.values
     const lines = v.lines.map((l) => ({ taxType: l.taxType, referenceYear: l.referenceYear, quota: l.quota, lastNumber: l.lastNumber }))
-    const done = (message: string) => ({
-      onSuccess: () => {
-        setOpen(false)
-        showSuccess(message)
-      },
-    })
-    if (edit) rebuild.mutate([edit.planId, lines, v.rows, edit.frozenIds], done('Rateizzazione aggiornata.'))
-    else create.mutate([v.description, lines, v.rows], done('Rateizzazione creata.'))
+    if (edit) await rebuild.mutateAsync([edit.planId, lines, v.rows, edit.frozenIds])
+    else await create.mutateAsync([v.description, lines, v.rows])
+    setOpen(false)
+    showSuccess(edit ? 'Rateizzazione aggiornata.' : 'Rateizzazione creata.')
   }
 
   const errors = 'errors' in result ? result.errors : {}
@@ -128,7 +124,7 @@ export default function InstallmentPlanFormDialog({ edit }: { edit?: EditablePla
               ? 'Le rate già versate non cambiano. Per togliere una riga dalle rate che restano, indica la sua ultima rata.'
               : 'Indica cosa rateizzi e quante rate: capitale e interessi di ogni rata li calcolo io.'}
           </Dialog.Description>
-          <form className="installment-form__fields" onSubmit={(e) => { setTouched(true); submit(e) }} noValidate>
+          <Form className="installment-form__fields" onSubmit={() => { setTouched(true); return submit() }}>
             {!edit && (
               <Field label="Descrizione" error={showError('description')} required>
                 {(p) => <input {...p} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />}
@@ -233,7 +229,7 @@ export default function InstallmentPlanFormDialog({ edit }: { edit?: EditablePla
                 <Button variant="secondary">Annulla</Button>
               </Dialog.Close>
             </div>
-          </form>
+          </Form>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

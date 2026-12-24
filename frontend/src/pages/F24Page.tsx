@@ -19,12 +19,13 @@ import { deadlineStatus, planDeadlines, statusLabels, taxTypeLabels } from '../l
 import { paths } from '../paths.ts'
 import { useTaxSummary } from './use-tax-summary.ts'
 import './F24Page.css'
-import { formatDate } from '../lib/dates.ts'
+import { formatDate, todayIso } from '../lib/dates.ts'
 import StatusBadge from '../components/StatusBadge.tsx'
 import DisclosureButton from '../components/DisclosureButton.tsx'
+import { loadStatus } from '../lib/query-status.ts'
+import LoadState from '../components/LoadState.tsx'
 
 const statusTone = { paid: 'positive', overdue: 'negative', due: 'muted' } as const
-const today = () => new Date().toISOString().slice(0, 10)
 
 export default function F24Page() {
   const [year, setYear] = useState(() => new Date().getFullYear())
@@ -67,13 +68,11 @@ export default function F24Page() {
     return planDeadlines(year, { summary: current.summary, firstAdvanceDueDate: current.parameters.firstAdvanceDueDate }, previous.summary ? { summary: previous.summary } : null, rates)
   }, [year, current.summary, current.parameters, previous.summary, plans.data, allInstallments.data])
 
-  function generate() {
+  async function generate() {
     if (!plan) return
     const planned = plan.deadlines.map((d) => ({ installmentId: d.installmentId, referenceYear: d.referenceYear, taxType: d.taxType, dueDate: d.dueDate, amount: d.amountCents / 100 }))
-    sync.mutate(
-      { year, planned },
-      { onSuccess: (r) => showSuccess(`Calendario ${year} aggiornato: ${r.created} create, ${r.updated} aggiornate, ${r.kept} invariate.`) },
-    )
+    const r = await sync.mutateAsync({ year, planned })
+    showSuccess(`Calendario ${year} aggiornato: ${r.created} create, ${r.updated} aggiornate, ${r.kept} invariate.`)
   }
 
   const rows = saved.data ?? []
@@ -101,17 +100,16 @@ export default function F24Page() {
 
   const total = rows.reduce((sum, d) => sum + Number(d.amount), 0)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
-  const loading = current.isPending || saved.isPending
+  // Finché manca una di queste letture la pagina direbbe cose false (parametri o voci «mancanti»).
+  const status = loadStatus(current.status, previous.status, saved, items, categories, taxEntries, closedMonths, allDeadlines, yearTransactions, plans, allInstallments)
   return (
     <main className="f24-page">
       <h1>Tasse e contributi</h1>
       <TaxNav />
       <h2>Calendario F24</h2>
       <YearSelector year={year} onChange={setYear} />
-      {current.isError || saved.isError ? (
-        <p role="alert" className="f24-page__note">Non riesco a leggere il calendario. Riprova più tardi.</p>
-      ) : loading ? (
-        <p role="status" className="f24-page__note">Caricamento…</p>
+      {status !== 'ready' ? (
+        <LoadState status={status} error="Non riesco a leggere il calendario. Riprova più tardi." className="f24-page__note" />
       ) : (
         <>
           {!plan ? (
@@ -123,7 +121,7 @@ export default function F24Page() {
               Dal calcolo: {plan.deadlines.length} scadenze, totale <Amount value={plan.totalCents / 100} colored={false} />. Rigenerare aggiorna gli importi non versati e non modificati a mano, e non cancella nulla.
             </p>
           )}
-          <Button onClick={generate} loading={sync.isPending} disabled={!plan}>
+          <Button onClick={generate} disabled={!plan}>
             Genera dal calcolo
           </Button>
           {rows.length === 0 ? (
@@ -134,7 +132,7 @@ export default function F24Page() {
                 const unpaid = group.filter((d) => d.transaction_id === null)
                 const groupTotal = group.reduce((sum, d) => sum + Number(d.amount), 0)
                 const isOpen = openGroups[dueDate] ?? unpaid.length > 0
-                const groupStatus = unpaid.length === 0 ? 'paid' : group.some((d) => deadlineStatus(d, today()) === 'overdue') ? 'overdue' : 'due'
+                const groupStatus = unpaid.length === 0 ? 'paid' : group.some((d) => deadlineStatus(d, todayIso()) === 'overdue') ? 'overdue' : 'due'
                 return (
                   <section key={dueDate} className="f24-page__group" aria-label={`F24 del ${formatDate(dueDate)}`}>
                     <div className="f24-page__group-head">
@@ -161,7 +159,7 @@ export default function F24Page() {
                       )}
                     <ul className="f24-page__list">
                       {group.map((d) => {
-                        const status = deadlineStatus(d, today())
+                        const status = deadlineStatus(d, todayIso())
                         const rate = d.installment_id === null ? undefined : installmentById.get(d.installment_id)
                         const label = `${taxTypeLabels[d.tax_type]} ${formatDate(d.due_date)}`
                         return (
@@ -191,15 +189,16 @@ export default function F24Page() {
                                   <Link to={paths.editTransaction(d.transaction_id)} className="text-link">
                                     Vedi movimento
                                   </Link>
-                                  <button
-                                    type="button"
-                                    className="text-link text-link--quiet"
-                                    disabled={unlink.isPending}
+                                  <Button
+                                    variant="link-quiet"
                                     aria-label={`Scollega il movimento da ${label}`}
-                                    onClick={() => unlink.mutate({ deadlineId: d.id, transactionId: null }, { onSuccess: () => showSuccess('Movimento scollegato: la scadenza torna da versare.') })}
+                                    onClick={async () => {
+                                      await unlink.mutateAsync({ deadlineId: d.id, transactionId: null })
+                                      showSuccess('Movimento scollegato: la scadenza torna da versare.')
+                                    }}
                                   >
                                     Scollega
-                                  </button>
+                                  </Button>
                                 </>
                               )}
                             </div>

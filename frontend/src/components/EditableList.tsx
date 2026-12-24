@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { AlertDialog, Switch } from 'radix-ui'
+import { Switch } from 'radix-ui'
 import Button from './Button.tsx'
 import Field from './Field.tsx'
 import { ArrowDownIcon, ArrowUpIcon } from './icons.tsx'
 import './EditableList.css'
+import Form from './Form.tsx'
+import ConfirmDialog from './ConfirmDialog.tsx'
 
 export type EditableListId = number | string
 
@@ -54,7 +56,6 @@ async function attempt(action: () => void | Promise<void>): Promise<boolean> {
 export default function EditableList({ label, addLabel, items, onAdd, onRename, onReorder, onArchive, onDelete, addExtra, canAdd = true, renderActions }: EditableListProps) {
   const [showArchived, setShowArchived] = useState(false)
   const [newName, setNewName] = useState('')
-  const [adding, setAdding] = useState(false)
   const [addError, setAddError] = useState<string | undefined>()
   const [editingId, setEditingId] = useState<EditableListId | null>(null)
   const [editName, setEditName] = useState('')
@@ -96,13 +97,10 @@ export default function EditableList({ label, addLabel, items, onAdd, onRename, 
 
   async function submitAdd(event: FormEvent) {
     event.preventDefault()
-    if (adding) return
     const error = nameError(newName)
     setAddError(error)
     if (error) return
-    setAdding(true)
     const added = await attempt(() => onAdd(newName.trim()))
-    setAdding(false)
     if (added) {
       setNewName('')
       setAnnouncement(`Aggiunto: ${newName.trim()}.`)
@@ -166,17 +164,15 @@ export default function EditableList({ label, addLabel, items, onAdd, onRename, 
   }
 
   async function confirmDelete() {
-    const item = pendingDelete
-    setPendingDelete(null)
-    if (item && onDelete && (await attempt(() => onDelete(item.id)))) {
-      setAnnouncement(`${item.name} eliminato.`)
-    }
+    if (!pendingDelete || !onDelete) return
+    await onDelete(pendingDelete.id)
+    setAnnouncement(`${pendingDelete.name} eliminato.`)
   }
 
   return (
     <section className="editable-list" aria-label={label}>
       {canAdd && (
-      <form className="editable-list__add" onSubmit={submitAdd} noValidate>
+      <Form className="editable-list__add" onSubmit={submitAdd}>
         <div className="editable-list__add-field">
           <Field label={addLabel} error={addError}>
             {(p) => (
@@ -191,10 +187,10 @@ export default function EditableList({ label, addLabel, items, onAdd, onRename, 
           </Field>
         </div>
         {addExtra}
-        <Button type="submit" className="editable-list__add-button" loading={adding}>
+        <Button type="submit" className="editable-list__add-button">
           Aggiungi
         </Button>
-      </form>
+      </Form>
       )}
 
       <div className="editable-list__toggle">
@@ -224,7 +220,7 @@ export default function EditableList({ label, addLabel, items, onAdd, onRename, 
                 className={item.archived ? 'editable-list__item editable-list__item--archived' : 'editable-list__item'}
               >
                 {editing ? (
-                  <form className="editable-list__edit" onSubmit={(e) => submitEdit(e, item)} onKeyDown={onEditKeyDown} noValidate>
+                  <Form className="editable-list__edit" onSubmit={(e) => submitEdit(e, item)} onKeyDown={onEditKeyDown}>
                     <div className="editable-list__edit-field">
                       <Field label={`Nome di ${item.name}`} error={editError}>
                         {(p) => (
@@ -246,7 +242,7 @@ export default function EditableList({ label, addLabel, items, onAdd, onRename, 
                         Annulla
                       </Button>
                     </div>
-                  </form>
+                  </Form>
                 ) : (
                   <>
                     <div className="editable-list__name">
@@ -303,27 +299,15 @@ export default function EditableList({ label, addLabel, items, onAdd, onRename, 
         {announcement}
       </p>
 
-      <AlertDialog.Root open={pendingDelete !== null} onOpenChange={(open) => !open && setPendingDelete(null)}>
-        <AlertDialog.Portal>
-          <AlertDialog.Overlay className="editable-list__overlay" />
-          <AlertDialog.Content className="editable-list__dialog">
-            <AlertDialog.Title className="editable-list__dialog-title">Eliminare {pendingDelete?.name}?</AlertDialog.Title>
-            <AlertDialog.Description className="editable-list__dialog-text">
-              L'elemento non ha dati collegati. L'eliminazione non si può annullare.
-            </AlertDialog.Description>
-            <div className="editable-list__actions">
-              <AlertDialog.Cancel asChild>
-                <Button variant="secondary">Annulla</Button>
-              </AlertDialog.Cancel>
-              <AlertDialog.Action asChild>
-                <Button variant="destructive" onClick={confirmDelete}>
-                  Elimina
-                </Button>
-              </AlertDialog.Action>
-            </div>
-          </AlertDialog.Content>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+        title={<>Eliminare {pendingDelete?.name}?</>}
+        description="L'elemento non ha dati collegati. L'eliminazione non si può annullare."
+        confirmLabel="Elimina"
+        destructive
+        onConfirm={confirmDelete}
+      />
     </section>
   )
 }

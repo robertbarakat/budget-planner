@@ -8,6 +8,7 @@ import { classificationService } from '../api/classification.service.ts'
 import { transactionsService } from '../api/transactions.service.ts'
 import { SnackbarProvider } from '../components/Snackbar.tsx'
 import TransactionsPage from './TransactionsPage.tsx'
+import { AppError } from '../api/api-error.ts'
 
 type TransactionRow = Awaited<ReturnType<typeof transactionsService.listFiltered>>[number]
 const row = (values: Partial<TransactionRow> & Pick<TransactionRow, 'id' | 'type' | 'transaction_date' | 'amount' | 'account_id'>): TransactionRow =>
@@ -171,11 +172,13 @@ describe('TransactionsPage modifica ed eliminazione', () => {
 
   it('se l\'eliminazione fallisce il movimento resta nell\'elenco', async () => {
     vi.spyOn(transactionsService, 'listFiltered').mockResolvedValue(rows())
-    vi.spyOn(transactionsService, 'remove').mockRejectedValue(new Error('rete'))
+    vi.spyOn(transactionsService, 'remove').mockRejectedValue(new AppError('network'))
     setup()
     await userEvent.click(await screen.findByRole('button', { name: 'Elimina Pizza' }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Elimina' }))
     await vi.waitFor(() => expect(transactionsService.remove).toHaveBeenCalled())
+    // La finestra resta aperta per riprovare; chiudendola il movimento è ancora lì.
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Annulla' }))
     expect(screen.getByRole('button', { name: 'Elimina Pizza' })).toBeInTheDocument()
     expect(screen.queryByText(/Movimento eliminato/)).not.toBeInTheDocument()
   })

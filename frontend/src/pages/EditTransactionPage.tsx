@@ -6,6 +6,9 @@ import { toFormState, toTransactionPayload } from '../lib/transaction-payload.ts
 import { paths } from '../paths.ts'
 import { useTransactionFormOptions } from './use-transaction-form-options.ts'
 import './NewTransactionPage.css'
+import { loadStatus } from '../lib/query-status.ts'
+import LoadState from '../components/LoadState.tsx'
+import { AppError } from '../api/api-error.ts'
 
 const UPDATED_MESSAGE = { expense: 'Spesa aggiornata.', income: 'Entrata aggiornata.', transfer: 'Trasferimento aggiornato.' } as const
 
@@ -26,20 +29,22 @@ export default function EditTransactionPage() {
 
   if (!validId) return <Navigate to={paths.transactions} replace />
 
+  const status = loadStatus(transaction, options.status)
+  // «Eliminato» solo se non c'è davvero: un errore di rete non è la stessa cosa.
+  const missing = transaction.error instanceof AppError && transaction.error.kind === 'not_found'
+
   return (
     <main className="new-transaction">
       <Link to={paths.transactions} className="new-transaction__back">
         ← Movimenti
       </Link>
       <h1>Modifica movimento</h1>
-      {transaction.isPending || options.isPending ? (
-        <p role="status" className="new-transaction__status">
-          Caricamento…
-        </p>
-      ) : transaction.isError || options.isError || !row ? (
-        <p role="alert" className="new-transaction__status">
-          Non trovo il movimento. Forse è stato eliminato.
-        </p>
+      {status !== 'ready' || !row ? (
+        <LoadState
+          status={status}
+          error={missing ? 'Non trovo il movimento. Forse è stato eliminato.' : 'Non riesco a leggere il movimento. Riprova più tardi.'}
+          className="new-transaction__status"
+        />
       ) : (
         <TransactionForm
           accounts={options.accounts}

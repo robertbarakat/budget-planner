@@ -8,6 +8,7 @@ import { classificationService } from '../api/classification.service.ts'
 import { transactionsService } from '../api/transactions.service.ts'
 import { SnackbarProvider } from '../components/Snackbar.tsx'
 import EditTransactionPage from './EditTransactionPage.tsx'
+import { AppError } from '../api/api-error.ts'
 
 const row = <T,>(values: Record<string, unknown>) => ({ created_at: '', ...values }) as T
 
@@ -111,7 +112,7 @@ describe('EditTransactionPage', () => {
   })
 
   it('un movimento che non esiste mostra un messaggio', async () => {
-    vi.spyOn(transactionsService, 'getById').mockRejectedValue(new Error('non trovato'))
+    vi.spyOn(transactionsService, 'getById').mockRejectedValue(new AppError('not_found'))
     setup()
     expect(await screen.findByRole('alert')).toHaveTextContent('Non trovo il movimento')
   })

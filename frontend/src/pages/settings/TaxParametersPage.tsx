@@ -16,11 +16,15 @@ import {
 } from '../../lib/tax-parameters-form.ts'
 import './TaxParametersPage.css'
 import './settings.css'
+import Form from '../../components/Form.tsx'
+import { loadStatus } from '../../lib/query-status.ts'
+import LoadState from '../../components/LoadState.tsx'
 
 export default function TaxParametersPage() {
   const [year, setYear] = useState(() => new Date().getFullYear())
   const parameters = useTaxParameters(year)
   const saved = useTaxParametersList()
+  const status = loadStatus(parameters, saved)
 
   return (
     <main className="settings">
@@ -29,21 +33,15 @@ export default function TaxParametersPage() {
       <h2>Parametri fiscali</h2>
       <p className="settings__status">Valori per anno: coefficiente, aliquote e dati dell'attività. I calcoli fiscali usano quelli dell'anno scelto.</p>
       <YearSelector year={year} onChange={setYear} />
-      {parameters.isError || saved.isError ? (
-        <p role="alert" className="settings__status">
-          Non riesco a leggere i parametri fiscali. Riprova più tardi.
-        </p>
-      ) : parameters.isPending || saved.isPending ? (
-        <p role="status" className="settings__status">
-          Caricamento…
-        </p>
+      {status !== 'ready' ? (
+        <LoadState status={status} error="Non riesco a leggere i parametri fiscali. Riprova più tardi." className="settings__status" />
       ) : (
         // La chiave rimonta il modulo quando cambia l'anno o i dati salvati, ripartendo dai valori letti.
         <TaxParametersForm
           key={`${year}-${parameters.data?.id ?? 'new'}`}
           year={year}
           initial={parameters.data ? draftFromTaxParameters(parameters.data) : { ...emptyTaxParametersDraft, ...defaultAdvanceDates(year, saved.data ?? []) }}
-          exists={parameters.data !== null}
+          exists={parameters.data != null}
         />
       )}
     </main>
@@ -57,8 +55,7 @@ function TaxParametersForm({ year, initial, exists }: { year: number; initial: T
   const { showSuccess } = useSnackbar()
   const set = <K extends keyof TaxParametersDraft>(key: K, value: TaxParametersDraft[K]) => setDraft((d) => ({ ...d, [key]: value }))
 
-  function submit(event: React.FormEvent) {
-    event.preventDefault()
+  async function submit() {
     const result = validateTaxParameters(draft, year)
     if ('errors' in result) {
       setErrors(result.errors)
@@ -66,11 +63,12 @@ function TaxParametersForm({ year, initial, exists }: { year: number; initial: T
     }
     setErrors({})
     // Gli errori di salvataggio arrivano alla snackbar dal gestore globale.
-    save.mutate({ year, values: result.values }, { onSuccess: () => showSuccess(`Parametri fiscali ${year} salvati.`) })
+    await save.mutateAsync({ year, values: result.values })
+    showSuccess(`Parametri fiscali ${year} salvati.`)
   }
 
   return (
-    <form className="tax-parameters" onSubmit={submit} noValidate>
+    <Form className="tax-parameters" onSubmit={submit}>
       {!exists && <p className="settings__status">Nessun parametro per il {year}: compila i campi e salva.</p>}
       <Field label="Coefficiente di redditività (%)" error={errors.profitabilityCoefficient} required>
         {(control) => (
@@ -127,6 +125,6 @@ function TaxParametersForm({ year, initial, exists }: { year: number; initial: T
       <Button type="submit" loading={save.isPending}>
         Salva
       </Button>
-    </form>
+    </Form>
   )
 }

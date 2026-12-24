@@ -4,6 +4,7 @@ import Button from '../../components/Button.tsx'
 import Field from '../../components/Field.tsx'
 import './ExportSettingsPage.css'
 import './settings.css'
+import Form from '../../components/Form.tsx'
 
 const PAST_YEARS = 3
 
@@ -25,12 +26,10 @@ export default function ExportSettingsPage() {
       <p className="settings__status">
         Scrive budget annuo, flusso di cassa e movimenti dell'anno scelto nel foglio «Budget Planner {year}» della cartella condivisa. Il foglio va creato prima a mano: l'app aggiorna solo quello.
       </p>
-      <form
+      <Form
         className="export-settings__form"
-        onSubmit={(event) => {
-          event.preventDefault()
-          exportYear.mutate(year)
-        }}
+        // L'errore si mostra nella pagina (`exportYear.isError`).
+        onSubmit={() => exportYear.mutateAsync(year).catch(() => undefined)}
       >
         <Field label="Anno">
           {(control) => (
@@ -54,7 +53,7 @@ export default function ExportSettingsPage() {
         <Button type="submit" loading={exportYear.isPending}>
           Esporta su Google Drive
         </Button>
-      </form>
+      </Form>
       {exportYear.isSuccess && (
         <p role="status" className="export-settings__result">
           Foglio aggiornato:{' '}

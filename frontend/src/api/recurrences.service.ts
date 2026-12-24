@@ -82,8 +82,14 @@ export class RecurrencesService {
     referenceDate: string,
   ): Promise<{ recurrence: Recurrence; createdCount: number }> {
     const recurrence = await explainArchived(this.recurrences.create(values))
-    const createdCount = await this.applyRecurrence(recurrence.id, this.dueDatesOf(recurrence, referenceDate))
-    return { recurrence, createdCount }
+    try {
+      const createdCount = await this.applyRecurrence(recurrence.id, this.dueDatesOf(recurrence, referenceDate))
+      return { recurrence, createdCount }
+    } catch (error) {
+      // Senza scadenze la ricorrenza non resta: riprovando non nasce un doppione.
+      await this.recurrences.remove(recurrence.id).catch(() => undefined)
+      throw error
+    }
   }
 
   /**

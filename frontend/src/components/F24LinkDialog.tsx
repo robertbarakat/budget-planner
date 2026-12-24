@@ -31,20 +31,14 @@ export default function F24LinkDialog({ deadlineId, label, candidates }: F24Link
   const link = useLinkDeadlineToTransaction()
   const { showSuccess } = useSnackbar()
 
-  function confirm() {
+  async function confirm() {
     if (!choice) {
       setError('Scegli un movimento.')
       return
     }
-    link.mutate(
-      { deadlineId, transactionId: Number(choice) },
-      {
-        onSuccess: () => {
-          setOpen(false)
-          showSuccess('Movimento collegato alla scadenza.')
-        },
-      },
-    )
+    await link.mutateAsync({ deadlineId, transactionId: Number(choice) })
+    setOpen(false)
+    showSuccess('Movimento collegato alla scadenza.')
   }
 
   return (
@@ -78,7 +72,7 @@ export default function F24LinkDialog({ deadlineId, label, candidates }: F24Link
             )}
           </Field>
           <div className="move-dialog__actions">
-            <Button onClick={confirm} loading={link.isPending}>
+            <Button onClick={confirm}>
               Collega
             </Button>
             <Dialog.Close asChild>

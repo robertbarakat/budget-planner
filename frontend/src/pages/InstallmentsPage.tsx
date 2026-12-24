@@ -9,6 +9,9 @@ import { useSnackbar } from '../components/Snackbar.tsx'
 import { taxTypeLabels } from '../lib/f24-plan.ts'
 import { summarizePlan } from '../lib/installments.ts'
 import './InstallmentsPage.css'
+import Button from '../components/Button.tsx'
+import { loadStatus } from '../lib/query-status.ts'
+import LoadState from '../components/LoadState.tsx'
 
 export default function InstallmentsPage() {
   const plans = useInstallmentPlans()
@@ -24,6 +27,7 @@ export default function InstallmentsPage() {
     () => new Set((deadlines.data ?? []).flatMap((d) => (d.installment_id !== null && d.transaction_id !== null ? [d.installment_id] : []))),
     [deadlines.data],
   )
+  const status = loadStatus(plans, installments, deadlines, planLines)
   const visible = (plans.data ?? []).filter((p) => showArchived || !p.archived)
 
   return (
@@ -36,10 +40,8 @@ export default function InstallmentsPage() {
         <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
         Mostra archiviate
       </label>
-      {plans.isError || installments.isError || deadlines.isError || planLines.isError ? (
-        <p role="alert" className="installments__note">Non riesco a leggere le rateizzazioni. Riprova più tardi.</p>
-      ) : plans.isPending || installments.isPending || deadlines.isPending || planLines.isPending ? (
-        <p role="status" className="installments__note">Caricamento…</p>
+      {status !== 'ready' ? (
+        <LoadState status={status} error="Non riesco a leggere le rateizzazioni. Riprova più tardi." className="installments__note" />
       ) : visible.length === 0 ? (
         <p className="installments__note">Nessuna rateizzazione.</p>
       ) : (
@@ -120,20 +122,16 @@ export default function InstallmentsPage() {
                     }}
                   />
                 )}
-                <button
-                  type="button"
-                  className="text-link text-link--quiet"
-                  disabled={update.isPending}
+                <Button
+                  variant="link-quiet"
                   aria-label={`${plan.archived ? 'Ripristina' : 'Archivia'} ${plan.description}`}
-                  onClick={() =>
-                    update.mutate(
-                      { id: plan.id, values: { archived: !plan.archived } },
-                      { onSuccess: () => showSuccess(plan.archived ? 'Rateizzazione ripristinata.' : 'Rateizzazione archiviata.') },
-                    )
-                  }
+                  onClick={async () => {
+                    await update.mutateAsync({ id: plan.id, values: { archived: !plan.archived } })
+                    showSuccess(plan.archived ? 'Rateizzazione ripristinata.' : 'Rateizzazione archiviata.')
+                  }}
                 >
                   {plan.archived ? 'Ripristina' : 'Archivia'}
-                </button>
+                </Button>
                 </div>
               </li>
             )

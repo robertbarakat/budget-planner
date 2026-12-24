@@ -11,6 +11,8 @@ import EditableList from '../../components/EditableList.tsx'
 import CurrentBalances from '../../components/CurrentBalances.tsx'
 import OpeningBalances from './OpeningBalances.tsx'
 import './settings.css'
+import { loadStatus } from '../../lib/query-status.ts'
+import LoadState from '../../components/LoadState.tsx'
 
 export default function AccountsSettingsPage() {
   const accounts = useAccounts({ orderBy: [{ column: 'sort_order' }, { column: 'id' }] })
@@ -21,6 +23,7 @@ export default function AccountsSettingsPage() {
   const reorder = useReorderAccounts()
   const remove = useDeleteAccount()
 
+  const status = loadStatus(accounts, idsInUse)
   const rows = accounts.data ?? []
   const inUse = new Set(idsInUse.data ?? [])
   const items = rows.map((row) => ({
@@ -34,14 +37,8 @@ export default function AccountsSettingsPage() {
   return (
     <main className="settings">
       <h1>Conti</h1>
-      {accounts.isPending || idsInUse.isPending ? (
-        <p role="status" className="settings__status">
-          Caricamento…
-        </p>
-      ) : accounts.isError || idsInUse.isError ? (
-        <p role="alert" className="settings__status">
-          Non riesco a leggere i conti. Riprova più tardi.
-        </p>
+      {status !== 'ready' ? (
+        <LoadState status={status} error="Non riesco a leggere i conti. Riprova più tardi." className="settings__status" />
       ) : (
         <>
         <EditableList

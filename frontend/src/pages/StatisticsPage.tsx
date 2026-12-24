@@ -20,6 +20,8 @@ import { formatAbsoluteAmount } from '../lib/format-amount.ts'
 import { todayIso } from '../lib/dates.ts'
 import { monthName, monthOptions } from '../lib/months.ts'
 import './StatisticsPage.css'
+import { loadStatus } from '../lib/query-status.ts'
+import LoadState from '../components/LoadState.tsx'
 
 const percent = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0 })
 
@@ -102,7 +104,7 @@ export default function StatisticsPage() {
   const items = useBudgetItems()
   const categories = useCategories()
   const accounts = useAccounts()
-  const queries = [current, previous, areas, items, categories, accounts]
+  const status = loadStatus(current, previous, areas, items, categories, accounts)
 
   const ctx = useMemo<StatContext>(
     () => ({
@@ -202,10 +204,8 @@ export default function StatisticsPage() {
         </Select>
       </section>
 
-      {queries.some((q) => q.isError) ? (
-        <p role="alert" className="stats__note">Non riesco a leggere i dati. Riprova più tardi.</p>
-      ) : !view ? (
-        <p role="status" className="stats__note">Caricamento…</p>
+      {status !== 'ready' || !view ? (
+        <LoadState status={status} error="Non riesco a leggere i dati. Riprova più tardi." className="stats__note" />
       ) : (
         <>
           <dl className="stats__kpis">
