@@ -54,7 +54,7 @@ Tipi: **spesa**, **entrata**, **trasferimento** (tra conti, senza effetto sul to
 Una riga per **voce + anno + mese** con importo previsto. Origine (`source`): `manual`, `revenue_driver`, `recurrence`, `tax`. Il budget è libero: si può inserire su qualsiasi anno e mese, senza vincoli di sequenza.
 
 ### Ricorrenze
-Pagamenti periodici (es. mutuo, abbonamenti), ciascuno con la sua categoria (quindi la sua voce): movimenti e righe di budget la usano, il nome non conta. Una categoria usata da una ricorrenza in corso non si archivia. Generano righe di budget alle scadenze. L'importo si può **modificare a ogni scadenza** senza cambiare le altre.
+Pagamenti periodici (es. mutuo, abbonamenti), ciascuno con la sua categoria (quindi la sua voce): movimenti e righe di budget la usano, il nome non conta. Una categoria, una voce o una macro-area usata da una ricorrenza in corso non si archivia. Generano righe di budget alle scadenze. L'importo si può **modificare a ogni scadenza** senza cambiare le altre.
 
 ### Mese chiuso
 Flag per mese. Mese **chiuso**: le viste mostrano il reale. Mese **aperto** (corrente e futuri): si mostra il previsto, affiancato al reale parziale quando c'è. "Chiudi mese" è un'azione esplicita.

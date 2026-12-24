@@ -111,15 +111,17 @@ export default function StructurePage() {
       return next
     })
 
-  // Lo impedisce già il database; qui si spiega quale ricorrenza cambiare.
-  async function setCategoryArchived(id: number, archived: boolean) {
+  // Lo impedisce già il database; qui si dice quali ricorrenze cambiare.
+  async function archiveIfUnused(subject: string, uses: (r: { budget_item_id: number; category_id: number }) => boolean, archive: () => Promise<unknown>, archived: boolean) {
     const today = todayIso()
-    const used = archived ? (recurrences.data ?? []).find((r) => r.category_id === id && (r.end_date === null || r.end_date >= today)) : undefined
-    if (used) {
-      showError(`Categoria usata dalla ricorrenza «${used.name}»: prima cambia la categoria della ricorrenza o archiviala.`)
+    const used = archived ? (recurrences.data ?? []).filter((r) => uses(r) && (r.end_date === null || r.end_date >= today)) : []
+    if (used.length > 0) {
+      const names = used.map((r) => `«${r.name}»`).join(', ')
+      const fix = used.length === 1 ? 'cambia la sua categoria o archiviala' : 'cambia la loro categoria o archiviale'
+      showError(`${subject} ${used.length === 1 ? 'dalla ricorrenza' : 'dalle ricorrenze'} ${names}: prima ${fix}.`)
       return
     }
-    await archiveCategory.mutateAsync({ id, archived })
+    await archive()
   }
 
   function moveItemDialog() {
@@ -255,7 +257,14 @@ export default function StructurePage() {
                   open={openNodes.has(`area-${area.id}`)}
                   onOpenChange={toggle(`area-${area.id}`)}
                   onRename={(name) => updateArea.mutateAsync({ id: area.id, values: { name } })}
-                  onArchive={(archived) => archiveArea.mutateAsync({ id: area.id, archived })}
+                  onArchive={(archived) =>
+                    archiveIfUnused(
+                      'Gruppo usato',
+                      (r) => areaItems.some((i) => i.id === r.budget_item_id),
+                      () => archiveArea.mutateAsync({ id: area.id, archived }),
+                      archived,
+                    )
+                  }
                 >
                   {shown.map((item) => {
                     const itemCats = cats.filter((c) => c.budget_item_id === item.id)
@@ -269,7 +278,9 @@ export default function StructurePage() {
                         open={openNodes.has(`item-${item.id}`)}
                         onOpenChange={toggle(`item-${item.id}`)}
                         onRename={(name) => updateItem.mutateAsync({ id: item.id, values: { name } })}
-                        onArchive={(archived) => archiveItem.mutateAsync({ id: item.id, archived })}
+                        onArchive={(archived) =>
+                          archiveIfUnused('Voce usata', (r) => r.budget_item_id === item.id, () => archiveItem.mutateAsync({ id: item.id, archived }), archived)
+                        }
                         onMove={() => setMovingItemId(item.id)}
                       >
                         {visible(itemCats).map((cat) => (
@@ -279,7 +290,9 @@ export default function StructurePage() {
                             name={cat.name}
                             archived={cat.archived}
                             onRename={(name) => updateCategory.mutateAsync({ id: cat.id, values: { name } })}
-                            onArchive={(archived) => setCategoryArchived(cat.id, archived)}
+                            onArchive={(archived) =>
+                              archiveIfUnused('Categoria usata', (r) => r.category_id === cat.id, () => archiveCategory.mutateAsync({ id: cat.id, archived }), archived)
+                            }
                             onMove={() => setMovingCategoryId(cat.id)}
                           />
                         ))}

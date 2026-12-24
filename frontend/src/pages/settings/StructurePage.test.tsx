@@ -144,4 +144,22 @@ describe('StructurePage', () => {
     expect(await screen.findByText(/usata dalla ricorrenza «Rata»/)).toBeInTheDocument()
     expect(archive).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['Utenze', /^Voce usata dalle ricorrenze «Rata», «Gas»/],
+    ['Casa', /^Gruppo usato dalle ricorrenze «Rata», «Gas»/],
+  ])('non archivia %s con ricorrenze in corso e le nomina', async (name, message) => {
+    const rata = { budget_item_id: 1, category_id: 1, end_date: null, archived: false }
+    vi.spyOn(recurrencesService, 'listRecurrences').mockResolvedValue([{ ...rata, id: 1, name: 'Rata' }, { ...rata, id: 2, name: 'Gas' }] as never)
+    const items = vi.spyOn(classificationService.budgetItems, 'archive')
+    const areas = vi.spyOn(classificationService.macroAreas, 'archive')
+    const user = userEvent.setup()
+    setup()
+    await open(user, 'Casa')
+    await user.click(screen.getByRole('button', { name: `Azioni per ${name}` }))
+    await user.click(screen.getByRole('menuitem', { name: 'Archivia' }))
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(items).not.toHaveBeenCalled()
+    expect(areas).not.toHaveBeenCalled()
+  })
 })
