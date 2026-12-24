@@ -83,7 +83,7 @@ Nei componenti e nei `.css` accanto ad essi **niente valori hardcoded** di color
 
 ## Come aggiungere un nuovo token
 1. Aggiungi la custom property in `tokens.css`, nel gruppo giusto, con nome semantico (`--color-…`, `--space-…`, ecc.), non con il valore nel nome.
-2. Per un colore di testo, verifica il contrasto (≥ 4,5:1 sullo sfondo su cui compare) e annotalo nel ticket.
+2. Per un colore di testo, verifica il contrasto (≥ 4,5:1 sullo sfondo su cui compare) e annotalo nel messaggio di commit.
 3. Aggiungi la riga in questa tabella, con valore e uso. Il test `frontend/src/styles/tokens-doc.test.ts` fallisce se un token di `tokens.css` manca da qui (o se qui ce n'è uno che non esiste più).
 4. Se serve un breakpoint, segui la sezione sotto: vanno aggiornati anche `breakpoints.ts` e le media query.
 
@@ -97,6 +97,6 @@ Nei componenti e nei `.css` accanto ad essi **niente valori hardcoded** di color
 | desktop | 1024px | `--breakpoint-desktop` | barra laterale, matrice (mockup a 1440px) |
 
 - **Regola unica**: le custom properties non funzionano dentro `@media`, quindi il valore in pixel si ripete nelle media query. I valori ammessi sono solo quelli del token, in `px` e con `min-width`.
-- In TypeScript si usa `frontend/src/styles/breakpoints.ts` (`BREAKPOINTS`, `minWidthQuery`, `matchesBreakpoint`) per `matchMedia`.
+- In TypeScript si usa `frontend/src/styles/breakpoints.ts` (`BREAKPOINTS`, `minWidthQuery`) per `matchMedia`.
 - Il test `frontend/src/styles/breakpoints.test.ts` fallisce se: `breakpoints.ts` e `tokens.css` divergono, oppure un qualsiasi `.css` in `src/` usa una media query di larghezza diversa dai token (o `max-width`).
 - Per cambiare un breakpoint: modifica `tokens.css` e `breakpoints.ts`, poi aggiorna le media query dei `.css` (il test indica quali).

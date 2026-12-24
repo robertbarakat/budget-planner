@@ -1,5 +1,7 @@
 # Procedura del giorno del passaggio
 
+**Documento storico: il passaggio è stato fatto il 14/11/2026. Non rieseguire questi comandi: il database contiene dati veri.**
+
 L'import storico si fa **una sola volta**, su database senza movimenti, da un'unica esportazione dell'app Android ("Budget e finanze"). Dopo il passaggio la vecchia app non si usa più (specifica, sezione 8). Dettagli dei comandi: `backend/src/import/README.md`.
 
 I comandi si lanciano da `backend/`. File Excel, mappatura, report e backup stanno in `docs/import-data/` (ignorata da git): **non si committano mai**.

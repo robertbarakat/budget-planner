@@ -1,6 +1,6 @@
 # Specifica – Budget Planner
 
-Stato: aggiornata al 05/12/2026, da aggiornare quando una decisione cambia. Le decisioni prese sono nella sezione 10.
+Stato: aggiornata al 24/12/2026, da aggiornare quando una decisione cambia. Le decisioni prese sono nella sezione 10.
 
 ## 1. Obiettivo
 Gestionale personale per un libero professionista in regime forfettario (P.IVA). Tiene insieme:
@@ -35,7 +35,7 @@ Un solo utente. Web app PWA usata da telefono (inserimento rapido) e desktop (an
 ## 3. Modello dati
 
 ### Conti
-Bancoposta, Cash, Postepay sono i conti iniziali, inseriti come **dati** (seed), non come elenco fisso nel codice. Ogni conto ha un **saldo iniziale** per anno. Il saldo iniziale dell'anno riporta quello finale dell'anno precedente, oppure si imposta a mano.
+Bancoposta, Cash, Postepay sono i conti iniziali, inseriti come **dati** (seed), non come elenco fisso nel codice. Ogni conto ha un **saldo iniziale** per anno. Il saldo iniziale dell'anno riporta quello finale dell'anno precedente, oppure si imposta a mano. Oggi dall'app si imposta solo a mano: il riporto è calcolato nel codice ma non ha ancora un comando.
 
 ### Anagrafiche modificabili dall'app
 Conti, categorie, voci di budget e macro-aree sono dati gestibili dall'utente: aggiungere, rinominare, riordinare, archiviare. Regole:
@@ -68,8 +68,8 @@ Flag per mese. Mese **chiuso**: le viste mostrano il reale. Mese **aperto** (cor
 ## 5. Viste
 1. **Cronologica (flusso di cassa)**: elenco mese per mese, con saldo progressivo. Mobile e web.
 2. **Per categoria / macro-area**: previsto vs reale, per mese e per anno. Dettaglio per voce.
-3. **Matrice web**: voci x mesi, con interruttore Misto / Previsto / Reale / Scostamento.
-4. **Home mobile**: cassa prevista a fine mese (totale; il saldo di ogni conto si vede a richiesta, nel dettaglio), spese del mese reale vs previsto, ultime registrazioni, prossime scadenze.
+3. **Matrice web**: voci x mesi. Nei mesi chiusi la cella mostra il reale; in quelli aperti il previsto e, sotto, il reale finora.
+4. **Home mobile**: cassa prevista a fine mese, saldo di ogni conto, spese del mese reale vs previsto, ultime registrazioni, prossime scadenze.
 5. **Nuovo movimento (mobile)**: inserimento in pochi tocchi (tipo, importo, conto, categoria, data, commento).
 
 Schermate di riferimento in `docs/mockups/`. I dati nei mockup sono illustrativi; i colori, i font e le spaziature sono quelli da riprendere.
@@ -133,13 +133,13 @@ Differenza con la spesa: le imposte non si inseriscono a mano come spese, sono c
 
 ## 9. Export su Google Sheets (implementato)
 - DB -> Google Sheet, solo scrittura: a richiesta dal frontend (Impostazioni > Export) e alla chiusura del mese. Nessun cron previsto.
-- Foglio di riferimento per il formato: "Budget 2026", id `19yQwDNLnRQ29baRxhMSNirOvfhdGK2IuBuAdcyL0Teo`. Le prime due schede da replicare: (1) flusso di cassa semplice; (2) raggruppamento per macro-aree.
+- Foglio di riferimento per il formato: "Budget 2026", id `19yQwDNLnRQ29baRxhMSNirOvfhdGK2IuBuAdcyL0Teo`. L'export scrive tre schede: `Budget annuo`, `Flusso di cassa`, `Movimenti`.
 - La scheda "Analytic" del vecchio foglio **non si replica**: l'export è guidato dai dati dell'app. Le "Imposte" delle macro-aree vanno riconciliate solo in quella fase.
 - L'accesso a Sheets avviene con un account di servizio le cui credenziali stanno solo nelle variabili d'ambiente.
 
 ## 10. Decisioni prese
 1. Offline: solo online all'inizio; l'offline si valuta a fine progetto.
-2. Saldi: la home mostra la cassa totale; il saldo di ogni conto si vede a richiesta.
+2. Saldi: la home mostra la cassa prevista e il saldo di ogni conto con il totale.
 3. Saldi iniziali per conto: ricavati il giorno dell'import (vedi sezione 8), non digitati a memoria.
 4. Tariffe e ritardi d'incasso: confermati (sezione 6).
 5. Imposte: calcolate dal modulo fiscale, non inserite a mano.

@@ -10,7 +10,7 @@ Gestionale personale per P.IVA forfettaria: budget annuo previsto + consuntivo r
 
 ## Struttura
 - frontend/  React + Vite + TypeScript, Oxlint, CSS puro con custom properties (niente SCSS)
-- backend/   funzioni Node su Vercel (`/api/health`, `/api/ai`)
+- backend/   funzioni Node su Vercel (`/api/health`, `/api/ai`, `/api/export`)
 - database/  Supabase Postgres, migrazioni in database/supabase/migrations
 - shared/    tipi e funzioni pure di calcolo (fiscale)
 - docs/      architettura, schema, specifica, mockup, convenzioni

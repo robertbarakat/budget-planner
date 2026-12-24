@@ -1,6 +1,6 @@
 # Architettura (la mappa)
 
-Colonne, firme ed errori: `docs/schema.md`. Regole fiscali e viste: `docs/specifica.md`. Qui solo come sono collegati i pezzi. Stato verificato il 05/12/2026.
+Colonne, firme ed errori: `docs/schema.md`. Regole fiscali e viste: `docs/specifica.md`. Qui solo come sono collegati i pezzi. Stato verificato il 24/12/2026.
 
 ## 1. Panoramica
 - **Frontend** (`frontend/`): PWA React + Vite + TS (React Query, Radix, CSS puro), pubblicata da Vercel (da `main`). Parla direttamente con Supabase (chiave pubblica + utente loggato, RLS). Il service worker `public/sw.js` mette in cache solo l'app (shell, JS e CSS), mai i dati.
@@ -44,6 +44,7 @@ erDiagram
   }
   %% ricorrenze
   budget_items ||--o{ recurrences : "budget_item_id"
+  categories ||--o{ recurrences : "category_id"
   accounts ||--o{ recurrences : "account_id"
   recurrences ||--o{ recurrence_occurrences : "recurrence_id"
   budget_entries |o--o{ recurrence_occurrences : "budget_entry_id"
@@ -80,6 +81,9 @@ Tutte `security invoker` (valgono le RLS di chi chiama); firme ed errori in `doc
 | `archive_recurrence` | RPC | frontend | archivia e elimina le scadenze future non modificate (con le loro righe di budget) |
 | `replace_tax_entries` | RPC | frontend | sostituisce le righe `tax` del budget in un intervallo di mesi, senza toccare le altre origini |
 | `move_category` | RPC | frontend (Voci e categorie, «Sposta») | sposta una categoria su un'altra voce; movimenti, budget e ricorrenze la seguono in cascata |
+| `sync_recurrence_classification` | funzione trigger | trigger su `recurrences` | se la ricorrenza cambia voce o categoria, le scadenze non ancora registrate seguono |
+| `prevent_archiving_recurring_category`, `prevent_archiving_with_recurrences` | funzioni trigger | trigger su `categories`, `budget_items`, `macro_areas` | non si archivia un elemento con una ricorrenza in corso |
+| `prevent_recurrence_on_archived` | funzione trigger | trigger su `recurrences` | non si crea, ripristina o prolunga una ricorrenza sotto un elemento archiviato |
 | `import_transactions` | RPC | script `backend/src/import` | import storico di movimenti (già eseguito il 14/11/2026) |
 | `register_due_recurrence_transactions` | funzione | cron | registra come movimenti reali le scadenze passate non ancora registrate |
 | `monthly_summary` | funzione | solo `ai_context` | una riga per mese/voce/categoria: reale, previsto, tipo, `is_tax`, `is_closed` |
@@ -93,7 +97,7 @@ Tutte `security invoker` (valgono le RLS di chi chiama); firme ed errori in `doc
 `revenue_forecasts_sync_trigger` è la funzione del trigger `revenue_forecasts_sync` (insert/update/delete su `revenue_forecasts`). Job `pg_cron` `register-due-recurrence-transactions`, `5 0 * * *` (00:05 UTC): `register_due_recurrence_transactions(current_date)`. Tutti gli altri calcoli (saldi, valori mensili, calendario F24, date delle ricorrenze) sono in `shared/`, non nel DB.
 
 ## 4. API (`/api`)
-Vercel rileva solo `api/` nella radice: `api/ai.ts` e `api/health.ts` riesportano `backend/api/*.js`.
+Vercel rileva solo `api/` nella radice: `api/ai.ts`, `api/export.ts` e `api/health.ts` riesportano `backend/api/*.js`.
 
 | Metodo e percorso | Auth | Cosa fa |
 |---|---|---|
@@ -133,7 +137,7 @@ Rotte (`frontend/src/paths.ts`): `/`, `/login`, `/transactions[/new|/:id/edit]`,
 1. Crea: insert in `recurrences`, date da `generateRecurrenceDueDates` (`shared/`), poi `apply_recurrence` (righe `recurrence` + scadenze).
 2. Allunga/modifica: update della ricorrenza, poi `regenerate_recurrence_occurrences` sulle sole scadenze future: elimina quelle non modificate che non servono più, riporta le altre non modificate all'importo base, crea le mancanti. Le scadenze con `is_manually_modified` e quelle passate non si toccano.
 3. Cambia importo di una scadenza: update di `recurrence_occurrences.amount`, il trigger aggiorna la riga di budget collegata.
-4. Archivia: `archive_recurrence`. Notte: il cron registra i movimenti reali delle scadenze con `due_date <= oggi` (categoria con lo stesso nome della ricorrenza, altrimenti la prima non archiviata della voce), salvando `transaction_id` e `registered_at`; le scadenze senza categoria disponibile vengono saltate.
+4. Archivia: `archive_recurrence`. Notte: il cron registra i movimenti reali delle scadenze con `due_date <= oggi` (categoria salvata sulla ricorrenza, `category_id`), salvando `transaction_id` e `registered_at`.
 5. **Rischio doppio conteggio**: `apply_recurrence` non guarda le righe `manual` già presenti sulla stessa voce e mese e i calcoli sommano tutte le righe: una riga manuale equivalente va tolta a mano.
 
 **Previsioni di incasso** (`RevenueService`, `revenue_forecasts`: voce, mese di competenza, mese di incasso, `days`, `daily_rate`)

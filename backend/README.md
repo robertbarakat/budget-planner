@@ -12,7 +12,7 @@ npm run build    # solo controllo dei tipi (tsc --noEmit)
 
 ## Struttura
 - `api/` (qui): handler `GET`/`POST`/... che ritornano `Response`, con i test accanto.
-- `../api/` (radice): `ai.ts` e `health.ts` riesportano gli handler di `backend/api/*.js`. Perché: Vercel rileva le funzioni solo in `api/` della radice.
+- `../api/` (radice): `ai.ts`, `export.ts` e `health.ts` riesportano gli handler di `backend/api/*.js`. Perché: Vercel rileva le funzioni solo in `api/` della radice.
 - `src/config.ts`: `loadConfig()` legge `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` (errore con i soli nomi mancanti).
 - `src/import/`: script di import storico, vedi sotto.
 

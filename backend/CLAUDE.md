@@ -3,7 +3,7 @@
 Funzioni Node/TypeScript su Vercel. Comandi, endpoint e variabili: `README.md`.
 
 ## Regole
-- Ogni funzione valida l'input e autentica il chiamante prima di toccare i dati (oggi `/api/ai` con `AI_ROUTINE_KEY`).
+- Ogni funzione valida l'input e autentica il chiamante prima di toccare i dati (`/api/ai` con `AI_ROUTINE_KEY`, `/api/export` con il token della sessione).
 - Segreti solo come variabili d'ambiente. Mai nel repo, mai nei log (si loggano solo i codici d'errore).
 - La logica di calcolo sta in `shared/`: qui solo orchestrazione. Non duplicarla.
 - La service role key aggira la RLS: si usa solo lato server, solo in funzioni amministrative esplicite e commentate. `/api/ai` legge solo `ai_context`, `insights` e gli id di `budget_items`, e scrive solo `insights`: non allargarlo.

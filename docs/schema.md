@@ -182,7 +182,7 @@ Formato: firma, cosa fa, cosa NON fa, errori, sicurezza. **Sicurezza comune** (s
 - Ogni nuova tabella abilita RLS e aggiunge la policy nella propria migrazione.
 
 ## Seed e test
-- `database/supabase/seed.sql` (solo locale, mai sul DB vero): 3 conti, 4 macro-aree (una "Ricavi professionali" con `is_professional = true`), 6 voci e 7 categorie. Ripetibile (inserisce solo ciò che manca, per nome tra i non archiviati). Nessun saldo iniziale. Nomi delle macro-aree provvisori.
+- `database/supabase/seed.sql` (solo locale, mai sul DB vero): 5 conti, 4 macro-aree (una "Ricavi professionali" con `is_professional = true`), 6 voci e 7 categorie. Ripetibile (inserisce solo ciò che manca, per nome tra i non archiviati). Nessun saldo iniziale. Nomi delle macro-aree provvisori.
 - Test pgTAP in `database/supabase/tests/` (21 file, 465 test): vedi `database/README.md`.
 
 ## Storia
