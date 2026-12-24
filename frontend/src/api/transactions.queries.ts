@@ -21,14 +21,6 @@ export function useTransactions(filters: TransactionFilters = {}) {
   })
 }
 
-/** Id delle categorie con movimenti collegati. */
-export function useCategoryIdsInUse() {
-  return useQuery({
-    queryKey: [...queryKeys.transactions.all, 'category-ids-in-use'],
-    queryFn: () => transactionsService.listCategoryIdsInUse(),
-  })
-}
-
 /** Movimenti di un intero anno (le viste annuali). */
 export function useYearTransactions(year: number) {
   return useQuery({

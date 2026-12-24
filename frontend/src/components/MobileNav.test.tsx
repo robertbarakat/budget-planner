@@ -34,7 +34,7 @@ describe('MobileNav', () => {
     await renderAt('/')
     expect(mobileNav().getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
     await userEvent.click(mobileNav().getByRole('link', { name: 'Analisi' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Analisi' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Analisi' })).toBeInTheDocument()
     expect(mobileNav().getByRole('link', { name: 'Analisi' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -45,7 +45,7 @@ describe('MobileNav', () => {
   it('il pulsante porta a Nuovo movimento', async () => {
     await renderAt('/')
     await userEvent.click(mobileNav().getByRole('link', { name: 'Nuovo movimento' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Nuovo movimento' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nuovo movimento' })).toBeInTheDocument()
   })
 })
 

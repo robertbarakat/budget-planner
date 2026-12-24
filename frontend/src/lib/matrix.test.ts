@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildMatrix, cellValue, readMatrixMode } from './matrix.ts'
+import { buildMatrix } from './matrix.ts'
 
 const areas = [
   { id: 1, name: 'Introiti', archived: false, sortOrder: 0 },
@@ -41,8 +41,8 @@ describe('buildMatrix', () => {
 
   it('in Previsto la cella è la somma delle righe di budget; in Reale la somma dei movimenti, trasferimenti esclusi', () => {
     expect(matrix.groups[0]!.items[0]!.months[0]).toMatchObject({ budgeted: 1200, actual: 900 })
-    expect(cellValue(rent.months[0]!, 'budgeted')).toBe(-400)
-    expect(cellValue(rent.months[0]!, 'actual')).toBe(-430)
+    expect(rent.months[0]!.budgeted).toBe(-400)
+    expect(rent.months[0]!.actual).toBe(-430)
     expect(rent.months[2]).toEqual({ budgeted: 0, actual: 0, shown: 0, variance: 0 })
     expect(matrix.months[0]!.actual).toBe(900 - 430)
   })
@@ -74,7 +74,7 @@ describe('buildMatrix', () => {
   })
 })
 
-describe('modalità Misto e Scostamento', () => {
+describe('valore misto e scostamento', () => {
   const closed = [{ year: 2026, month: 1 }]
   const matrix = buildMatrix(2026, areas, items, entries, transactions, closed)
   const everyCell = matrix.groups.flatMap((g) => [g, ...g.items]).flatMap((row) => [...row.months, row.year]).concat(matrix.months, [matrix.total])
@@ -83,30 +83,21 @@ describe('modalità Misto e Scostamento', () => {
     expect(matrix.closedMonths.slice(0, 3)).toEqual([true, false, false])
   })
 
-  it('in Misto un mese chiuso coincide con Reale e uno aperto con Previsto, anche nei totali', () => {
+  it('nel misto un mese chiuso coincide col reale e uno aperto col previsto, anche nei totali', () => {
     const rent = matrix.groups[1]!.items[0]!
-    expect(cellValue(rent.months[0]!, 'mixed')).toBe(cellValue(rent.months[0]!, 'actual'))
-    expect(cellValue(rent.months[1]!, 'mixed')).toBe(cellValue(rent.months[1]!, 'budgeted'))
+    expect(rent.months[0]!.shown).toBe(rent.months[0]!.actual)
+    expect(rent.months[1]!.shown).toBe(rent.months[1]!.budgeted)
     // totale del mese chiuso = reale, del mese aperto = previsto; anno = somma dei mesi
-    expect(cellValue(matrix.months[0]!, 'mixed')).toBeCloseTo(cellValue(matrix.months[0]!, 'actual'), 2)
-    expect(cellValue(matrix.months[1]!, 'mixed')).toBeCloseTo(cellValue(matrix.months[1]!, 'budgeted'), 2)
+    expect(matrix.months[0]!.shown).toBeCloseTo(matrix.months[0]!.actual, 2)
+    expect(matrix.months[1]!.shown).toBeCloseTo(matrix.months[1]!.budgeted, 2)
     expect(matrix.months.reduce((s, c) => s + c.shown, 0)).toBeCloseTo(matrix.total.shown, 2)
   })
 
-  it('in Scostamento ogni cella è Reale − Previsto della stessa cella', () => {
+  it('nello scostamento ogni cella è Reale − Previsto della stessa cella', () => {
     for (const cell of everyCell) {
-      expect(cellValue(cell, 'variance')).toBeCloseTo(cellValue(cell, 'actual') - cellValue(cell, 'budgeted'), 2)
+      expect(cell.variance).toBeCloseTo(cell.actual - cell.budgeted, 2)
     }
     // affitto gennaio: previsto −400, reale −430 → scostamento −30 (sfavorevole)
-    expect(cellValue(matrix.groups[1]!.items[0]!.months[0]!, 'variance')).toBe(-30)
-  })
-})
-
-describe('readMatrixMode', () => {
-  it('accetta le modalità note e ripiega sul predefinito (Misto)', () => {
-    expect(readMatrixMode('actual')).toBe('actual')
-    expect(readMatrixMode('variance')).toBe('variance')
-    expect(readMatrixMode('boh')).toBe('mixed')
-    expect(readMatrixMode(null)).toBe('mixed')
+    expect(matrix.groups[1]!.items[0]!.months[0]!.variance).toBe(-30)
   })
 })

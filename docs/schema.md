@@ -1,6 +1,6 @@
 # Schema del database
 
-Dettaglio di riferimento, allineato alle 49 migrazioni in `database/supabase/migrations`. Si aggiorna a ogni migrazione (regole in `database/CLAUDE.md`). La mappa generale sta in `docs/architettura.md`; qui solo il dettaglio.
+Dettaglio di riferimento, allineato alle 50 migrazioni in `database/supabase/migrations`. Si aggiorna a ogni migrazione (regole in `database/CLAUDE.md`). La mappa generale sta in `docs/architettura.md`; qui solo il dettaglio.
 Importi `numeric(12,2)` (salvo dove indicato), date `date`. **Tutti gli identificatori sono in inglese**; l'italiano sta solo nei dati (seed) e nei testi per l'utente (il frontend traduce gli enum). Glossario italiano -> inglese in `docs/specifica.md`, sezione 2.
 
 Tabelle (17): `macro_areas`, `budget_items`, `categories`, `accounts`, `opening_balances`, `transactions`, `budget_entries`, `recurrences`, `recurrence_occurrences`, `closed_months`, `revenue_forecasts`, `tax_parameters`, `installment_plans`, `installments`, `installment_lines`, `f24_deadlines`, `insights`.
@@ -30,13 +30,13 @@ Tabelle (17): `macro_areas`, `budget_items`, `categories`, `accounts`, `opening_
 
 - `amount > 0` sempre; il segno deriva dal tipo.
 - Vincolo `transactions_type_consistency`: `transfer` = destinazione presente e diversa dall'origine, senza categoria né voce; `expense`/`income` = categoria e voce presenti, nessuna destinazione.
-- La voce di budget è salvata sul movimento: per questo spostare una categoria passa da `move_category`, che aggiorna anche lo storico.
+- La voce di budget è salvata sul movimento, ma deve essere quella della categoria: la coppia (`category_id`, `budget_item_id`) è vincolata a `categories (id, budget_item_id)` con `on update cascade` (`transactions_category_item_fkey`). Spostando la categoria (`move_category`) la segue anche lo storico.
 - Tutte le FK `ON DELETE RESTRICT`. Indici su data, conto, destinazione, categoria, voce.
 
 ## Righe di budget
 `budget_entries`: id, budget_item_id, category_id, year, month (1-12), amount, source (enum `budget_entry_source`: `manual`, `revenue_driver`, `recurrence`, `tax`).
 
-- `category_id`: FK `categories` `ON DELETE RESTRICT`, nullable (indice `budget_entries_category_idx`). Con categoria = budget per categoria (luce, acqua...); senza = riga di voce.
+- `category_id`: nullable (indice `budget_entries_category_idx`). Con categoria = budget per categoria (luce, acqua...); senza = riga di voce. La coppia (`category_id`, `budget_item_id`) è vincolata a `categories (id, budget_item_id)` con `on update cascade on delete restrict` (`budget_entries_category_item_fkey`): una categoria di un'altra voce è impossibile; senza categoria il vincolo non si applica.
 - **Segno**: `amount >= 0` (`budget_entries_amount_check`). Il segno lo applica `shared/` in base a `budget_items.kind` (`income` +, `expense` -). Stesso per `recurrences.base_amount` e `recurrence_occurrences.amount` (`>= 0`).
 - **Unicità**: nessun vincolo unico su voce+anno+mese(+source). Più righe coesistono sulla stessa voce e mese e i calcoli le sommano tutte: chi genera righe (previsioni di incasso, ricorrenze, fiscale) non controlla le righe manuali già presenti, quindi c'è rischio di doppio conteggio.
 - Budget libero: nessun vincolo di sequenza tra anni e mesi. FK voce `ON DELETE RESTRICT`; indice su (year, month, budget_item_id).
@@ -119,15 +119,9 @@ Formato: firma, cosa fa, cosa NON fa, errori, sicurezza. **Sicurezza comune** (s
 - **NON fa**: non tocca righe con altra origine né righe `tax` fuori intervallo; non calcola gli importi (stanno in `shared/`); non esclude i mesi chiusi (l'intervallo lo sceglie il chiamante).
 - **Errori**: mesi fuori da 1-12, intervallo invertito, `p_entries` non array, righe fuori intervallo: `22023`; voce inesistente: `23503`.
 
-### `reclassify_category_history`
-`public.reclassify_category_history(p_category_id bigint, p_budget_item_id bigint, p_from_date date default null, p_to_date date default null) returns integer` (movimenti aggiornati). L'app non la usa più (c'è `move_category`).
-- **Fa**: imposta `transactions.budget_item_id = p_budget_item_id` per i movimenti della categoria, con intervallo opzionale sulla `transaction_date` (estremi inclusi; `null` = nessun limite). I movimenti già sulla voce di destinazione non contano.
-- **NON fa**: non sposta la categoria (`categories.budget_item_id` resta com'è); non impone che la voce sia quella della categoria; non tocca i trasferimenti.
-- **Errori**: categoria o voce inesistenti (o non visibili per RLS): `23503`; parametri null o intervallo invertito: `22023`.
-
 ### `move_category`
 `public.move_category(p_category_id bigint, p_budget_item_id bigint) returns void`
-- **Fa**: sposta la categoria (in fondo alla voce di destinazione) con le sue ricorrenze (in cascata), le sue righe di budget e tutti i suoi movimenti.
+- **Fa**: sposta la categoria (in fondo alla voce di destinazione); le sue ricorrenze, righe di budget e movimenti la seguono in cascata (vincoli `*_category_item_fkey`).
 - **NON fa**: le righe di budget della voce senza categoria restano dove sono.
 - **Errori**: parametri null, voce di tipo diverso o archiviata, ultima categoria attiva di una voce fiscale: `22023`; categoria o voce inesistenti: `23503`.
 
@@ -179,7 +173,7 @@ Formato: firma, cosa fa, cosa NON fa, errori, sicurezza. **Sicurezza comune** (s
 - **NON fa**: non scrive; non ha il previsto per categoria (`category_planned` lo dichiara).
 
 ### Funzioni trigger
-`revenue_forecasts_sync_trigger`, `sync_revenue_forecast_entry`, `delete_collected_revenue_forecasts` (vedi Previsioni di incasso e Mesi chiusi), `flag_manually_modified_occurrence`, `sync_occurrence_budget_entry_amount`, `delete_occurrence_budget_entry` (vedi Ricorrenze). Totale funzioni nel DB: 20. Eccezione alla sicurezza comune: `revenue_forecasts_sync_trigger`, `flag_manually_modified_occurrence`, `sync_occurrence_budget_entry_amount` e `delete_occurrence_budget_entry` hanno ancora `execute` per `public` e `anon` (mai revocato); sono funzioni `returns trigger`, quindi non si possono chiamare direttamente.
+`revenue_forecasts_sync_trigger`, `sync_revenue_forecast_entry`, `delete_collected_revenue_forecasts` (vedi Previsioni di incasso e Mesi chiusi), `flag_manually_modified_occurrence`, `sync_occurrence_budget_entry_amount`, `delete_occurrence_budget_entry` (vedi Ricorrenze). Totale funzioni nel DB: 19. Eccezione alla sicurezza comune: `revenue_forecasts_sync_trigger`, `flag_manually_modified_occurrence`, `sync_occurrence_budget_entry_amount` e `delete_occurrence_budget_entry` hanno ancora `execute` per `public` e `anon` (mai revocato); sono funzioni `returns trigger`, quindi non si possono chiamare direttamente.
 
 ## Sicurezza: RLS a utente unico
 - RLS attiva su tutte le 17 tabelle; una policy `<table>_owner` per `authenticated` (lettura e scrittura purché `auth.uid()` esista).
@@ -189,10 +183,11 @@ Formato: firma, cosa fa, cosa NON fa, errori, sicurezza. **Sicurezza comune** (s
 
 ## Seed e test
 - `database/supabase/seed.sql` (solo locale, mai sul DB vero): 3 conti, 4 macro-aree (una "Ricavi professionali" con `is_professional = true`), 6 voci e 7 categorie. Ripetibile (inserisce solo ciò che manca, per nome tra i non archiviati). Nessun saldo iniziale. Nomi delle macro-aree provvisori.
-- Test pgTAP in `database/supabase/tests/` (21 file, 458 test): vedi `database/README.md`.
+- Test pgTAP in `database/supabase/tests/` (21 file, 465 test): vedi `database/README.md`.
 
 ## Storia
 - Rename in inglese: la migrazione `20261107160400_rename_schema_to_english.sql` ha rinominato tabelle, colonne, enum e valori, vincoli, indici, policy e sequenze create con nomi italiani nelle prime migrazioni (che restano invariate).
 - 14/11/2026: import storico eseguito (1.140 movimenti). Copia `budget_entries_backup_20261114` eliminata il 29/11/2026.
 - 29/11/2026: eliminata la funzione `ai_summary` (sostituita da `ai_context`); `insights` passata da chiave `year` a chiave `month`.
+- 24/12/2026: la categoria di movimenti e righe di budget deve essere della loro voce; eliminata la funzione `reclassify_category_history`.
 - 05/12/2026: eliminate `clients`, `client_rates`, `worked_days` e la funzione `replace_revenue_driver_entries` (inutilizzate; le previsioni di incasso stanno in `revenue_forecasts`). Il valore `revenue_driver` dell'enum `budget_entry_source` resta: lo usano le righe generate dalle previsioni.

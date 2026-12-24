@@ -1,9 +1,11 @@
 // Service worker della sola shell. Mai in cache: Supabase e qualsiasi altra origine, /api/.
 const CACHE = 'shell-__BUILD_ID__'
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/favicon.svg']
+// JS e CSS della build (li elenca vite.config.ts): scaricati subito, così ogni pagina si apre anche offline o dopo un deploy.
+const ASSETS = [] /* __ASSETS__ */
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)))
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([...SHELL, ...ASSETS])))
 })
 
 self.addEventListener('activate', (event) => {
@@ -43,7 +45,8 @@ self.addEventListener('fetch', (event) => {
     // Mai in cache una pagina HTML al posto di un file: durante un deploy un file nuovo può rispondere con l'HTML della pagina.
     const isHtml = (res) => (res.headers.get('content-type') || '').includes('text/html')
     event.respondWith(
-      caches.match(req).then((hit) => {
+      // ignoreVary: i file scaricati all'installazione hanno intestazioni diverse da quelle della pagina che li chiede.
+      caches.match(req, { ignoreVary: true }).then((hit) => {
         if (hit && !isHtml(hit)) return hit
         return fetch(req).then((res) => {
           if (res.ok && !isHtml(res)) {

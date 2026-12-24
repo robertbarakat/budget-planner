@@ -1,32 +1,25 @@
+import type { ComponentType } from 'react'
 import type { RouteObject } from 'react-router'
 import App from './App.tsx'
 import RequireAuth from './components/RequireAuth.tsx'
-import BudgetPage from './pages/BudgetPage.tsx'
-import CashFlowPage from './pages/CashFlowPage.tsx'
 import HomePage from './pages/HomePage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
-import NewTransactionPage from './pages/NewTransactionPage.tsx'
-import EditTransactionPage from './pages/EditTransactionPage.tsx'
-import InstallmentsPage from './pages/InstallmentsPage.tsx'
-import F24Page from './pages/F24Page.tsx'
-import AiAnalysisPage from './pages/AiAnalysisPage.tsx'
-import StatisticsPage from './pages/StatisticsPage.tsx'
-import TaxPage from './pages/TaxPage.tsx'
-import TransactionsPage from './pages/TransactionsPage.tsx'
-import NotFoundPage from './pages/NotFoundPage.tsx'
-import SettingsPage from './pages/settings/SettingsPage.tsx'
-import AccountsSettingsPage from './pages/settings/AccountsSettingsPage.tsx'
-import ExportSettingsPage from './pages/settings/ExportSettingsPage.tsx'
-import ClientsSettingsPage from './pages/settings/ClientsSettingsPage.tsx'
-import RecurrencesSettingsPage from './pages/settings/RecurrencesSettingsPage.tsx'
-import TaxParametersPage from './pages/settings/TaxParametersPage.tsx'
-import StructurePage from './pages/settings/StructurePage.tsx'
 import CrashPage from './pages/CrashPage.tsx'
 
 // Unico file delle rotte (gli indirizzi stanno in paths.ts).
+// Le pagine si scaricano alla prima apertura (Home e Login subito); se il file non arriva si vede CrashPage.
+const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({ Component: (await load()).default })
+
+const loading = (
+  <p role="status" className="auth-loading">
+    Caricamento…
+  </p>
+)
+
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage />, errorElement: <CrashPage /> },
   {
+    hydrateFallbackElement: loading,
     errorElement: <CrashPage />,
     element: <RequireAuth />,
     children: [
@@ -35,24 +28,24 @@ export const routes: RouteObject[] = [
         element: <App />,
         children: [
           { index: true, element: <HomePage /> },
-          { path: 'transactions', element: <TransactionsPage /> },
-          { path: 'transactions/new', element: <NewTransactionPage /> },
-          { path: 'transactions/:id/edit', element: <EditTransactionPage /> },
-          { path: 'cash-flow', element: <CashFlowPage /> },
-          { path: 'cash-flow/statistics', element: <StatisticsPage /> },
-          { path: 'cash-flow/ai-analysis', element: <AiAnalysisPage /> },
-          { path: 'budget', element: <BudgetPage /> },
-          { path: 'tax', element: <TaxPage /> },
-          { path: 'tax/f24', element: <F24Page /> },
-          { path: 'tax/installments', element: <InstallmentsPage /> },
-          { path: 'tax/parameters', element: <TaxParametersPage /> },
-          { path: 'settings', element: <SettingsPage /> },
-          { path: 'settings/structure', element: <StructurePage /> },
-          { path: 'settings/accounts', element: <AccountsSettingsPage /> },
-          { path: 'settings/recurrences', element: <RecurrencesSettingsPage /> },
-          { path: 'settings/clients', element: <ClientsSettingsPage /> },
-          { path: 'settings/export', element: <ExportSettingsPage /> },
-          { path: '*', element: <NotFoundPage /> },
+          { path: 'transactions', lazy: page(() => import('./pages/TransactionsPage.tsx')) },
+          { path: 'transactions/new', lazy: page(() => import('./pages/NewTransactionPage.tsx')) },
+          { path: 'transactions/:id/edit', lazy: page(() => import('./pages/EditTransactionPage.tsx')) },
+          { path: 'cash-flow', lazy: page(() => import('./pages/CashFlowPage.tsx')) },
+          { path: 'cash-flow/statistics', lazy: page(() => import('./pages/StatisticsPage.tsx')) },
+          { path: 'cash-flow/ai-analysis', lazy: page(() => import('./pages/AiAnalysisPage.tsx')) },
+          { path: 'budget', lazy: page(() => import('./pages/BudgetPage.tsx')) },
+          { path: 'tax', lazy: page(() => import('./pages/TaxPage.tsx')) },
+          { path: 'tax/f24', lazy: page(() => import('./pages/F24Page.tsx')) },
+          { path: 'tax/installments', lazy: page(() => import('./pages/InstallmentsPage.tsx')) },
+          { path: 'tax/parameters', lazy: page(() => import('./pages/settings/TaxParametersPage.tsx')) },
+          { path: 'settings', lazy: page(() => import('./pages/settings/SettingsPage.tsx')) },
+          { path: 'settings/structure', lazy: page(() => import('./pages/settings/StructurePage.tsx')) },
+          { path: 'settings/accounts', lazy: page(() => import('./pages/settings/AccountsSettingsPage.tsx')) },
+          { path: 'settings/recurrences', lazy: page(() => import('./pages/settings/RecurrencesSettingsPage.tsx')) },
+          { path: 'settings/clients', lazy: page(() => import('./pages/settings/ClientsSettingsPage.tsx')) },
+          { path: 'settings/export', lazy: page(() => import('./pages/settings/ExportSettingsPage.tsx')) },
+          { path: '*', lazy: page(() => import('./pages/NotFoundPage.tsx')) },
         ],
       },
     ],

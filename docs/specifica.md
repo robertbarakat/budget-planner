@@ -13,7 +13,7 @@ Un solo utente. Web app PWA usata da telefono (inserimento rapido) e desktop (an
 ## 2. Stack e decisioni prese
 - **Nomi nel codice**: tutti gli identificatori (tabelle, colonne, enum e valori, variabili, funzioni, tipi, file) sono in inglese; l'italiano resta nei dati, nei testi per l'utente e nella documentazione. Glossario sotto.
 - Monorepo GitHub `budget-planner`: frontend/, backend/, database/, shared/, docs/.
-- Frontend: React + Vite + TypeScript, Oxlint, CSS puro con custom properties (niente SCSS). Lo scrive Claude per intero (decisione dell'autore, 2026-11-08). Librerie: React Query (dati dal server e cache), Jotai (stato locale), Radix UI (componenti accessibili senza stile). Niente Axios.
+- Frontend: React + Vite + TypeScript, Oxlint, CSS puro con custom properties (niente SCSS). Lo scrive Claude per intero (decisione dell'autore, 2026-11-08). Librerie: React Query (dati dal server e cache), Radix UI (componenti accessibili senza stile). Niente Axios.
 - Database e autenticazione: Supabase (Postgres, row level security, utente unico). Migrazioni in database/supabase/migrations.
 - Backend: funzioni Node su Vercel (`/api/health`, `/api/ai`, `/api/export`).
 - Calcoli (fiscale, previsioni) in funzioni pure in shared/, testate con Vitest.
@@ -48,7 +48,7 @@ Conti, categorie, voci di budget e macro-aree sono dati gestibili dall'utente: a
 `categoria` (livello di inserimento, es. Pizza, Bar, Supermercato) -> `voce di budget` (livello di previsione, es. Food & leisure) -> `macro-area` (raggruppamento per la vista di sintesi). Più categorie confluiscono in una voce (N:1).
 
 ### Movimenti reali
-Tipi: **spesa**, **entrata**, **trasferimento** (tra conti, senza effetto sul totale). Campi: data, importo, conto (e conto di destinazione per i trasferimenti), categoria, voce di budget, commento, tag facoltativo. Valuta unica EUR.
+Tipi: **spesa**, **entrata**, **trasferimento** (tra conti, senza effetto sul totale). Campi: data, importo, conto (e conto di destinazione per i trasferimenti), categoria, voce di budget (sempre quella della categoria: lo garantisce il database, anche per le righe di budget), commento, tag facoltativo. Valuta unica EUR.
 
 ### Righe di budget
 Una riga per **voce + anno + mese** con importo previsto. Origine (`source`): `manual`, `revenue_driver`, `recurrence`, `tax`. Il budget è libero: si può inserire su qualsiasi anno e mese, senza vincoli di sequenza.

@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { Outlet } from 'react-router'
+import { Outlet, useNavigation } from 'react-router'
 import { queryClient } from './api/query-client.ts'
 import { checkForUpdate } from './lib/register-sw.ts'
 import { usePullToRefresh } from './lib/use-pull-to-refresh.ts'
@@ -12,6 +12,8 @@ import './App.css'
 // Layout radice: contenuto + navigazione.
 export default function App() {
   const contentRef = useRef<HTMLDivElement>(null)
+  // Vero finché si scarica la pagina scelta (su rete lenta resta visibile quella di prima).
+  const loadingPage = useNavigation().state === 'loading'
   // Tirando giù dall'inizio della pagina si rileggono tutti i dati.
   const { pull, refreshing, threshold } = usePullToRefresh(contentRef, () => {
     // Oltre ai dati si cerca anche una nuova versione dell'app (con l'app installata non c'è il tasto ricarica).
@@ -30,6 +32,11 @@ export default function App() {
           <div className="app-pull" role="status" style={{ height: refreshing ? threshold / 2 : pull / 2 }}>
             {refreshing ? 'Aggiorno…' : pull >= threshold ? 'Rilascia per aggiornare' : 'Tira per aggiornare'}
           </div>
+        )}
+        {loadingPage && (
+          <p className="app-pull" role="status">
+            Caricamento…
+          </p>
         )}
         <Outlet />
       </div>

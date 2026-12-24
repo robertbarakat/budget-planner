@@ -1,5 +1,6 @@
 /* Griglia con intestazione di riga fissa e scorrimento orizzontale (budget, giorni lavorati, driver). */
 .data-grid {
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);

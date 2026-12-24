@@ -3,7 +3,7 @@
 Colonne, firme ed errori: `docs/schema.md`. Regole fiscali e viste: `docs/specifica.md`. Qui solo come sono collegati i pezzi. Stato verificato il 05/12/2026.
 
 ## 1. Panoramica
-- **Frontend** (`frontend/`): PWA React + Vite + TS (React Query, Jotai, Radix, CSS puro), pubblicata da Vercel (da `main`). Parla direttamente con Supabase (chiave pubblica + utente loggato, RLS). Il service worker `public/sw.js` mette in cache solo la shell.
+- **Frontend** (`frontend/`): PWA React + Vite + TS (React Query, Radix, CSS puro), pubblicata da Vercel (da `main`). Parla direttamente con Supabase (chiave pubblica + utente loggato, RLS). Il service worker `public/sw.js` mette in cache solo l'app (shell, JS e CSS), mai i dati.
 - **Funzioni `/api`** (`backend/api/`, riesportate da `api/` nella radice): `health`, `ai` (usata dalla routine IA) ed `export` (usata dal frontend).
 - **Database** (`database/`): Supabase Postgres (progetto unico per preview e produzione) con RLS su tutte le tabelle, funzioni SQL, trigger e un job `pg_cron`.
 - **`shared/`** (`budget-planner-shared`): tipi (`database.types.ts` generato) e funzioni pure di calcolo, sorgenti TS usati da frontend e backend.
@@ -79,8 +79,7 @@ Tutte `security invoker` (valgono le RLS di chi chiama); firme ed errori in `doc
 | `regenerate_recurrence_occurrences` | RPC | frontend | dopo la modifica di una ricorrenza: elimina/riallinea le scadenze future non modificate a mano e crea le mancanti |
 | `archive_recurrence` | RPC | frontend | archivia e elimina le scadenze future non modificate (con le loro righe di budget) |
 | `replace_tax_entries` | RPC | frontend | sostituisce le righe `tax` del budget in un intervallo di mesi, senza toccare le altre origini |
-| `move_category` | RPC | frontend (Voci e categorie, «Sposta») | sposta una categoria su un'altra voce con movimenti, budget e ricorrenze omonime |
-| `reclassify_category_history` | RPC | nessuno (superata da `move_category`) | sposta lo storico dei movimenti di una categoria su un'altra voce |
+| `move_category` | RPC | frontend (Voci e categorie, «Sposta») | sposta una categoria su un'altra voce; movimenti, budget e ricorrenze la seguono in cascata |
 | `import_transactions` | RPC | script `backend/src/import` | import storico di movimenti (già eseguito il 14/11/2026) |
 | `register_due_recurrence_transactions` | funzione | cron | registra come movimenti reali le scadenze passate non ancora registrate |
 | `monthly_summary` | funzione | solo `ai_context` | una riga per mese/voce/categoria: reale, previsto, tipo, `is_tax`, `is_closed` |
@@ -170,4 +169,4 @@ Rotte (`frontend/src/paths.ts`): `/`, `/login`, `/transactions[/new|/:id/edit]`,
 ## 8. Da completare
 - Export Google Sheet: formattazione dei fogli da migliorare (oggi cifre grezze, senza intestazioni curate).
 - Cron di Vercel: non previsto (`vercel.json` non ha `crons`). L'unico job è il `pg_cron` nel DB.
-- Offline: parziale. Il service worker mette in cache solo la shell e non tocca Supabase né `/api/`; `OfflineBanner` avvisa che offline si può consultare ma non salvare. Nessuna coda di scritture né cache dei dati.
+- Offline: parziale. Il service worker mette in cache solo l'app (shell, JS e CSS, tutte le pagine già all'installazione) e non tocca Supabase né `/api/`; `OfflineBanner` avvisa che offline si può consultare ma non salvare. Nessuna coda di scritture né cache dei dati.

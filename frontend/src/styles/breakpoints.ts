@@ -10,7 +10,3 @@ export type BreakpointName = keyof typeof BREAKPOINTS
 export function minWidthQuery(name: BreakpointName): string {
   return `(min-width: ${BREAKPOINTS[name]}px)`
 }
-
-export function matchesBreakpoint(name: BreakpointName): boolean {
-  return window.matchMedia(minWidthQuery(name)).matches
-}

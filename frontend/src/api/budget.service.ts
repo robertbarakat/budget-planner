@@ -28,12 +28,6 @@ export class BudgetService {
     return this.entries.list({ where, orderBy: [{ column: 'year' }, { column: 'month' }, { column: 'id' }] })
   }
 
-  /** Id delle voci che hanno almeno una riga di budget: servono a sapere quali non si possono eliminare. */
-  async listBudgetItemIdsInUse(): Promise<number[]> {
-    const rows = await this.entries.listColumn('budget_item_id')
-    return [...new Set(rows.map((row) => row.budget_item_id))]
-  }
-
   /**
    * Imposta l'importo manuale di una cella (voce + anno + mese). Le righe con altra origine non si toccano.
    * `null` elimina le righe manuali; con più righe manuali ne resta una sola con l'importo indicato.

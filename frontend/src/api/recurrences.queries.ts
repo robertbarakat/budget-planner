@@ -13,18 +13,6 @@ const recurrences = createCrudHooks({
   invalidate,
 })
 export const useRecurrences = recurrences.useList
-export const useRecurrence = recurrences.useById
-export const useCreateRecurrence = recurrences.useCreate
-export const useUpdateRecurrence = recurrences.useUpdate
-export const useDeleteRecurrence = recurrences.useRemove
-
-const occurrences = createCrudHooks({
-  service: recurrencesService.occurrences,
-  key: queryKeys.recurrences.occurrences,
-  invalidate,
-})
-export const useOccurrence = occurrences.useById
-export const useDeleteOccurrence = occurrences.useRemove
 
 export function useOccurrences(recurrenceId: number | null) {
   return useQuery({
@@ -80,24 +68,6 @@ export function useRestoreOccurrenceAmount() {
   return useMutation({
     mutationFn: (args: { occurrenceId: number; baseAmount: number }) =>
       recurrencesService.restoreOccurrenceAmount(args.occurrenceId, args.baseAmount),
-    onSuccess: () => invalidateAll(queryClient, invalidate),
-  })
-}
-
-export function useApplyRecurrence() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (args: { recurrenceId: number; dueDates: readonly string[] }) =>
-      recurrencesService.applyRecurrence(args.recurrenceId, args.dueDates),
-    onSuccess: () => invalidateAll(queryClient, invalidate),
-  })
-}
-
-export function useRegenerateOccurrences() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (args: { recurrenceId: number; dueDates: readonly string[]; today: string }) =>
-      recurrencesService.regenerateOccurrences(args.recurrenceId, args.dueDates, args.today),
     onSuccess: () => invalidateAll(queryClient, invalidate),
   })
 }

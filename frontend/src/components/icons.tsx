@@ -35,14 +35,6 @@ export function CashFlowIcon() {
   )
 }
 
-export function PlusIcon() {
-  return (
-    <Icon size={26} strokeWidth={2.2}>
-      <path d="M12 5v14M5 12h14" />
-    </Icon>
-  )
-}
-
 export function ArrowUpIcon() {
   return (
     <Icon size={20}>
@@ -55,16 +47,6 @@ export function ArrowDownIcon() {
   return (
     <Icon size={20}>
       <path d="M12 5v14M5 12l7 7 7-7" />
-    </Icon>
-  )
-}
-
-export function SettingsIcon() {
-  return (
-    <Icon>
-      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
-      <circle cx="16" cy="7" r="2" />
-      <circle cx="8" cy="17" r="2" />
     </Icon>
   )
 }

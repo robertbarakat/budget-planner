@@ -46,16 +46,6 @@ describe('BudgetService mesi chiusi', () => {
   })
 })
 
-describe('BudgetService.listBudgetItemIdsInUse', () => {
-  it('restituisce gli id delle voci con righe, senza doppioni', async () => {
-    const { client, calls } = fakeSupabase({
-      budget_entries: { data: [{ budget_item_id: 3 }, { budget_item_id: 5 }, { budget_item_id: 3 }], error: null },
-    })
-    await expect(new BudgetService(() => client).listBudgetItemIdsInUse()).resolves.toEqual([3, 5])
-    expect(calls.find((c) => c.method === 'select')?.args).toEqual(['budget_item_id'])
-  })
-})
-
 describe('BudgetService.setManualAmount', () => {
   type Entry = Awaited<ReturnType<BudgetService['listEntries']>>[number]
   const row = (id: number, amount: number): Entry =>

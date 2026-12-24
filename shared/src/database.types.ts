@@ -56,11 +56,11 @@ isOneToOne: false
       referencedRelation: "budget_items"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "budget_entries_category_id_fkey"
-      columns: ["category_id"]
+      foreignKeyName: "budget_entries_category_item_fkey"
+      columns: ["category_id","budget_item_id"]
 isOneToOne: false
       referencedRelation: "categories"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","budget_item_id"]
     }
                   ]
                 },"budget_items": {
@@ -368,11 +368,11 @@ isOneToOne: false
       referencedRelation: "budget_items"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "transactions_category_id_fkey"
-      columns: ["category_id"]
+      foreignKeyName: "transactions_category_item_fkey"
+      columns: ["category_id","budget_item_id"]
 isOneToOne: false
       referencedRelation: "categories"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","budget_item_id"]
     },{
       foreignKeyName: "transactions_destination_account_id_fkey"
       columns: ["destination_account_id"]
@@ -408,9 +408,6 @@ isOneToOne: false
                            },
 "move_category":
 { Args: { "p_budget_item_id": number,"p_category_id": number }; Returns: undefined
-                           },
-"reclassify_category_history":
-{ Args: { "p_budget_item_id": number,"p_category_id": number,"p_from_date"?: string,"p_to_date"?: string }; Returns: number
                            },
 "regenerate_recurrence_occurrences":
 { Args: { "p_due_dates": (string)[],"p_recurrence_id": number,"p_today": string }; Returns: {

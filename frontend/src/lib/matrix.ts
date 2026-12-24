@@ -1,14 +1,6 @@
 import { computeMonthlyValues, eurosToCents } from 'budget-planner-shared'
 import type { BudgetItemInput, EntryInput, MacroAreaInput, TransactionInput } from './macro-areas.ts'
 
-/**
- * Modalità della matrice (nell'indirizzo come `mode`): misto (reale nei mesi chiusi, previsto negli altri),
- * previsto, reale, scostamento (reale − previsto).
- */
-export type MatrixMode = 'mixed' | 'budgeted' | 'actual' | 'variance'
-export const MATRIX_MODES: readonly MatrixMode[] = ['mixed', 'budgeted', 'actual', 'variance']
-export const DEFAULT_MATRIX_MODE: MatrixMode = 'mixed'
-
 /** Una cella in euro con segno (entrate +, spese −): previsto, reale, valore misto e scostamento. */
 export interface MatrixCell {
   budgeted: number
@@ -44,25 +36,6 @@ export interface Matrix {
   /** Totale per mese di tutte le voci, e totale annuo. */
   months: MatrixCell[]
   total: MatrixCell
-}
-
-/** Valore da mostrare in una cella secondo la modalità. */
-export function cellValue(cell: MatrixCell, mode: MatrixMode): number {
-  switch (mode) {
-    case 'mixed':
-      return cell.shown
-    case 'budgeted':
-      return cell.budgeted
-    case 'actual':
-      return cell.actual
-    case 'variance':
-      return cell.variance
-  }
-}
-
-/** Legge la modalità dai parametri di ricerca; un valore sconosciuto vale la modalità predefinita. */
-export function readMatrixMode(value: string | null): MatrixMode {
-  return MATRIX_MODES.find((mode) => mode === value) ?? DEFAULT_MATRIX_MODE
 }
 
 type CentsCell = { budgeted: number; actual: number; shown: number }
@@ -145,10 +118,4 @@ export function buildMatrix(
     })
   }
   return { year, groups, closedMonths: closed, months: grandMonths.map(toCell), total: toCell(grandYear) }
-}
-
-/** Scostamento (reale − previsto, in euro) sommato ai soli mesi chiusi: nei mesi aperti non c'è ancora un reale da confrontare. */
-export function closedVariance(months: readonly MatrixCell[], closed: readonly boolean[]): number {
-  const cents = months.reduce((sum, cell, index) => (closed[index] ? sum + Math.round((cell.actual - cell.budgeted) * 100) : sum), 0)
-  return cents / 100
 }

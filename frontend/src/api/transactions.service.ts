@@ -47,12 +47,6 @@ export class TransactionsService extends BaseService<'transactions'> {
     return this.listFiltered({ from: `${year}-01-01`, to: `${year}-12-31` })
   }
 
-  /** Id delle categorie che hanno almeno un movimento: servono a sapere quali non si possono eliminare. */
-  async listCategoryIdsInUse(): Promise<number[]> {
-    const rows = await this.listColumn('category_id')
-    return [...new Set(rows.flatMap((row) => (row.category_id === null ? [] : [row.category_id])))]
-  }
-
   /**
    * Aggiorna un movimento. Se la modifica include il tipo (come fa il form, che invia sempre i valori
    * completi) controlla prima le regole del vincolo; gli aggiornamenti parziali senza tipo passano così come sono.

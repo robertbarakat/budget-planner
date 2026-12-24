@@ -1,15 +1,22 @@
 import react from '@vitejs/plugin-react'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vitest/config'
 
-// Scrive un id di build in sw.js: il file cambia a ogni build e il browser rileva la nuova versione.
+// Scrive in sw.js un id di build (il file cambia a ogni build e il browser rileva la nuova versione)
+// e l'elenco dei file JS e CSS da scaricare subito.
 function swBuildId(): Plugin {
   return {
     name: 'sw-build-id',
     apply: 'build',
     closeBundle() {
       const file = 'dist/sw.js'
-      writeFileSync(file, readFileSync(file, 'utf8').replace('__BUILD_ID__', Date.now().toString(36)))
+      const assets = readdirSync('dist/assets')
+        .filter((name) => /\.(js|css)$/.test(name))
+        .map((name) => `/assets/${name}`)
+      const sw = readFileSync(file, 'utf8')
+        .replace('__BUILD_ID__', Date.now().toString(36))
+        .replace('[] /* __ASSETS__ */', JSON.stringify(assets))
+      writeFileSync(file, sw)
     },
   }
 }
@@ -17,6 +24,8 @@ function swBuildId(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), swBuildId()],
+  // Un solo CSS: l'ordine delle regole non dipende da quali pagine si sono già aperte.
+  build: { cssCodeSplit: false },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],

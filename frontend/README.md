@@ -1,12 +1,12 @@
 # Frontend
 
-PWA React 19 + Vite + TypeScript (React Query, Jotai, Radix UI, React Router, Chart.js, CSS puro con token). Parla solo con Supabase tramite `@supabase/supabase-js`; i tipi e i calcoli puri vengono da `shared/` (`budget-planner-shared`). Regole di lavoro: `CLAUDE.md` di questa cartella.
+PWA React 19 + Vite + TypeScript (React Query, Radix UI, React Router, Chart.js, CSS puro con token). Parla solo con Supabase tramite `@supabase/supabase-js`; i tipi e i calcoli puri vengono da `shared/` (`budget-planner-shared`). Regole di lavoro: `CLAUDE.md` di questa cartella.
 
 ## Comandi (da `frontend/`)
 - `npm run dev`: server di sviluppo su `http://localhost:5173` (in `.claude/launch.json`: `--port 5173 --strictPort`).
 - `npm run lint`: Oxlint con `--deny-warnings`.
-- `npm test`: Vitest (jsdom), 73 file e 464 test. I test non toccano mai Supabase: `vite.config.ts` imposta un indirizzo locale inesistente e una chiave finta.
-- `npm run build`: `tsc -b && vite build`, output in `dist/`. Un plugin scrive un id di build in `dist/sw.js` (rilevamento nuova versione).
+- `npm test`: Vitest (jsdom), 75 file e 472 test. I test non toccano mai Supabase: `vite.config.ts` imposta un indirizzo locale inesistente e una chiave finta.
+- `npm run build`: `tsc -b && vite build`, output in `dist/`. Un plugin scrive in `dist/sw.js` un id di build (rilevamento nuova versione) e l'elenco dei file JS e CSS da scaricare subito. Il CSS è un file solo.
 - `npm run preview`: serve `dist/`.
 
 ## Variabili
@@ -18,7 +18,7 @@ PWA React 19 + Vite + TypeScript (React Query, Jotai, Radix UI, React Router, Ch
 - `components/`: componenti condivisi (ognuno con il suo `.css`), navigazione in `nav-items.ts`.
 - `lib/`: funzioni pure della UI (formattazione, periodi, griglia budget, flusso di cassa, riepilogo fiscale, prefill scadenze, `analysis-payload.ts`).
 - `styles/`: `tokens.css` (token), `base.css` (reset), `breakpoints.ts` (allineato ai token da un test).
-- `paths.ts` (indirizzi), `routes.tsx` (unico file delle rotte), `public/` (manifest, icone, `sw.js`).
+- `paths.ts` (indirizzi), `routes.tsx` (unico file delle rotte; le pagine si scaricano alla prima apertura, Home e Login subito), `public/` (manifest, icone, `sw.js`).
 
 ## Mappa: rotta, pagina, dati
 Tutte le rotte tranne `/login` stanno dietro `RequireAuth`. Gli hook sono in `src/api/<area>.queries.ts`; "classificazione" = `macro_areas`, `budget_items`, `categories`.
@@ -40,8 +40,8 @@ Tutte le rotte tranne `/login` stanno dietro `RequireAuth`. Gli hook sono in `sr
 | `/tax/parameters` | `TaxParametersPage` | `useTaxParameters`, `useTaxParametersList`, `useSaveTaxParameters` | `tax_parameters` |
 | `/settings` | `SettingsPage` | indice delle impostazioni | nessuna |
 | `/settings/structure` | `StructurePage` | albero macro-aree > voci > categorie: aggiunta, rinomina, archiviazione, «Sposta» | `macro_areas`, `budget_items`, `categories`, `recurrences` (lettura), RPC `move_category` |
-| `/settings/accounts` | `AccountsSettingsPage` | `useAccounts` e CRUD, `OpeningBalances`, `useCarryOverOpeningBalance` | `accounts`, `opening_balances`, `transactions` (conti in uso) |
-| `/settings/recurrences` | `RecurrencesSettingsPage` | `useRecurrences`, `useCreateRecurrenceWithOccurrences`, `useUpdateRecurrenceWithOccurrences`, `useChangeOccurrenceAmount`, `useArchiveRecurrence`, `useRegenerateOccurrences` | `recurrences`, `recurrence_occurrences`; RPC `apply_recurrence`, `regenerate_recurrence_occurrences`, `archive_recurrence` |
+| `/settings/accounts` | `AccountsSettingsPage` | `useAccounts` e CRUD, `OpeningBalances` | `accounts`, `opening_balances`, `transactions` (conti in uso) |
+| `/settings/recurrences` | `RecurrencesSettingsPage` | `useRecurrences`, `useCreateRecurrenceWithOccurrences`, `useUpdateRecurrenceWithOccurrences`, `useChangeOccurrenceAmount`, `useArchiveRecurrence` | `recurrences`, `recurrence_occurrences`; RPC `apply_recurrence`, `regenerate_recurrence_occurrences`, `archive_recurrence` |
 | `/settings/clients` | `ClientsSettingsPage` | `useRevenueForecasts`, `useCreateRevenueForecast`, `useDeleteRevenueForecast`, classificazione | `revenue_forecasts` (+ trigger DB che ricalcola le righe `revenue_driver`), `budget_items`, `macro_areas`. I "clienti" sono le voci della macro-area professionale |
 | `/settings/export` | `ExportSettingsPage` | `useExportYear` (carica i dati dell'anno, `lib/export-tables.ts` costruisce le tre schede, `ExportService` le invia a `POST /api/export` con il token della sessione), `useFirstDataYear` | legge `budget_entries`, `transactions`, `closed_months`, `opening_balances`, `accounts`, classificazione; scrive solo nel foglio Google `Budget Planner <anno>` (già esistente) tramite `/api/export` |
 | `*` | `NotFoundPage` | nessuno | nessuna |

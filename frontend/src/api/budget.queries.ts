@@ -1,18 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSnackbar } from '../components/Snackbar.tsx'
 import { budgetService, type BudgetEntryFilters } from './budget.service.ts'
-import { createCrudHooks, invalidateAll } from './crud-hooks.ts'
+import { invalidateAll } from './crud-hooks.ts'
 import { exportYearToSheet } from './export.queries.ts'
 import { toAppError } from './api-error.ts'
 import { queryKeys } from './query-keys.ts'
 
 const invalidate = [queryKeys.budget.all] as const
-
-const entries = createCrudHooks({ service: budgetService.entries, key: queryKeys.budget.entries, invalidate })
-export const useBudgetEntry = entries.useById
-export const useCreateBudgetEntry = entries.useCreate
-export const useUpdateBudgetEntry = entries.useUpdate
-export const useDeleteBudgetEntry = entries.useRemove
 
 /** Righe di budget filtrate per anno, mese, voce e origine. */
 export function useBudgetEntries(filters: BudgetEntryFilters = {}) {
@@ -63,13 +57,5 @@ export function useReopenMonth() {
   return useMutation({
     mutationFn: (args: { year: number; month: number }) => budgetService.reopenMonth(args.year, args.month),
     onSuccess: () => invalidateAll(queryClient, invalidate),
-  })
-}
-
-/** Id delle voci con righe di budget collegate. */
-export function useBudgetItemIdsInUse() {
-  return useQuery({
-    queryKey: [...queryKeys.budget.entries, 'item-ids-in-use'],
-    queryFn: () => budgetService.listBudgetItemIdsInUse(),
   })
 }
