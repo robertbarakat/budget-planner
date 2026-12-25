@@ -44,6 +44,7 @@ export const routes: RouteObject[] = [
           { path: 'settings/accounts', lazy: page(() => import('./pages/settings/AccountsSettingsPage.tsx')) },
           { path: 'settings/recurrences', lazy: page(() => import('./pages/settings/RecurrencesSettingsPage.tsx')) },
           { path: 'settings/clients', lazy: page(() => import('./pages/settings/ClientsSettingsPage.tsx')) },
+          { path: 'settings/clients/:id', lazy: page(() => import('./pages/settings/ClientPage.tsx')) },
           { path: 'settings/export', lazy: page(() => import('./pages/settings/ExportSettingsPage.tsx')) },
           { path: '*', lazy: page(() => import('./pages/NotFoundPage.tsx')) },
         ],

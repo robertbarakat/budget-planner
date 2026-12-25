@@ -41,6 +41,7 @@ Importi sempre in centesimi interi, salvo dove indicato (i `numeric(12,2)` del D
 | `buildF24Calendar({ year, sources, installments })` | scadenze F24 dell'anno (acconti, saldi, rate), ordinate, con totale |
 | `summarizeInstallmentPlan({ plannedAmountCents, installments })` | rateizzazione: totale rate, interessi per differenza, residuo, prossima rata |
 | `buildInstallmentSchedule({ lines, count, firstDueDate })` | piano rate mensile per riga: quota capitale e interessi |
+| `installmentDueDate(firstDueDate, number)` | data proposta di una rata F24: la prima alla data dell'F24, poi il 16 (20 ad agosto) |
 | `installmentInterestBasisPoints(number)`, `addMonthsIso(date, months)` | interesse in punti base della rata n; data ISO più mesi (fine mese limitato) |
 | `normalizeImportedRows(rows, options)`, `parseAmountCents` | import storico: righe grezze -> movimenti normalizzati e scarti; lettura importi |
 | `parseMappingRules`, `mapImportedTransactions`, `normalizeMappingText` | import storico: regole di mappatura categoria/commento -> voce, applicazione alle righe |

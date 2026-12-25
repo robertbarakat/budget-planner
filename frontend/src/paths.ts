@@ -18,5 +18,6 @@ export const paths = {
   settingsAccounts: '/settings/accounts',
   settingsRecurrences: '/settings/recurrences',
   settingsClients: '/settings/clients',
+  client: (id: number | string) => `/settings/clients/${id}`,
   settingsExport: '/settings/export',
 } as const

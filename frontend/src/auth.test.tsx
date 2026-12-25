@@ -1,7 +1,8 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { AppError } from './api/api-error.ts'
+import { queryClient } from './api/query-client.ts'
 import { AuthService } from './api/auth.service.ts'
 import { fakeAuth, renderApp } from './test-render.tsx'
 import type { TypedSupabaseClient } from './api/supabase.ts'
@@ -69,6 +70,35 @@ describe('uscita', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Esci' })[0]!)
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
     expect(screen.getByRole('heading', { level: 1, name: 'Accedi' })).toBeInTheDocument()
+  })
+})
+
+describe('sessione scaduta', () => {
+  it('mentre si salva la pagina resta e si chiede di rientrare; poi si torna a lavorare', async () => {
+    const auth = fakeAuth(true)
+    const { router } = renderApp('/settings', { auth })
+    await screen.findByRole('heading', { level: 1 })
+    let finish = () => {}
+    const saving = queryClient.getMutationCache().build(queryClient, { mutationFn: () => new Promise<void>((resolve) => { finish = resolve }) }).execute(undefined)
+    await act(() => auth.signOutRemote())
+    const dialog = await screen.findByRole('dialog', { name: 'Sessione scaduta' })
+    expect(router.state.location.pathname).toBe('/settings')
+    finish()
+    await saving
+    const user = userEvent.setup()
+    await user.type(within(dialog).getByLabelText(/Email/), 'a@b.it')
+    await user.type(within(dialog).getByLabelText(/Password/), 'x')
+    await user.click(within(dialog).getByRole('button', { name: 'Accedi' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(router.state.location.pathname).toBe('/settings')
+  })
+
+  it('senza salvataggi in corso si va al login, come prima', async () => {
+    const auth = fakeAuth(true)
+    const { router } = renderApp('/settings', { auth })
+    await screen.findByRole('heading', { level: 1 })
+    await act(() => auth.signOutRemote())
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
   })
 })
 

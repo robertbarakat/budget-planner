@@ -74,3 +74,13 @@ export function toAppError(error: unknown): AppError {
   }
   return new AppError('unknown', null, error)
 }
+
+/**
+ * Errore di una funzione o di un controllo SQL scritto da noi (codice 22023): il messaggio è già in italiano
+ * e dice cosa fare, quindi si mostra quello invece del testo generico.
+ */
+export function toRuleError(error: unknown): AppError {
+  const { code, message } = (error ?? {}) as SupabaseErrorLike
+  if (code === '22023' && message) return new AppError('invalid', code, error, `${message.replace(/\.$/, '')}.`)
+  return toAppError(error)
+}

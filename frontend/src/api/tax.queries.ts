@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createCrudHooks, invalidateAll } from './crud-hooks.ts'
 import { queryKeys } from './query-keys.ts'
-import { taxService, type PlannedDeadline, type TaxParametersValues } from './tax.service.ts'
+import { taxService, type ApplyCreditInput, type PayF24Input, type SavePlanInput, type TaxParametersValues } from './tax.service.ts'
 
 // Parametri, rate e scadenze alimentano la riga "Imposte" del budget: invalidiamo anche il budget.
 const invalidate = [queryKeys.tax.all, queryKeys.budget.all] as const
@@ -22,6 +22,25 @@ export const useInstallmentLines = planLines.useList
 const deadlines = createCrudHooks({ service: taxService.f24Deadlines, key: queryKeys.tax.f24Deadlines, invalidate })
 export const useF24Deadlines = deadlines.useList
 export const useUpdateF24Deadline = deadlines.useUpdate
+
+const credits = createCrudHooks({ service: taxService.credits, key: queryKeys.tax.credits, invalidate })
+export const useTaxCredits = credits.useList
+
+export function useSaveCreditAmount() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: Parameters<typeof taxService.saveCreditAmount>) => taxService.saveCreditAmount(...args),
+    onSuccess: () => invalidateAll(queryClient, invalidate),
+  })
+}
+
+export function useApplyCredit() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: ApplyCreditInput) => taxService.applyCredit(input),
+    onSuccess: () => invalidateAll(queryClient, invalidate),
+  })
+}
 
 export function useTaxParameters(year: number) {
   return useQuery({
@@ -55,34 +74,34 @@ export function useLinkDeadlineToTransaction() {
   })
 }
 
-export function useSyncF24Deadlines() {
+export function usePayF24() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (args: { year: number; planned: readonly PlannedDeadline[] }) => taxService.syncDeadlines(args.year, args.planned),
+    mutationFn: (input: PayF24Input) => taxService.payF24(input),
+    onSuccess: () => invalidateAll(queryClient, [...invalidate, queryKeys.transactions.all, queryKeys.accounts.all]),
+  })
+}
+
+export function useSaveInstallmentPlan() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: SavePlanInput) => taxService.saveInstallmentPlan(input),
     onSuccess: () => invalidateAll(queryClient, invalidate),
   })
 }
 
-export function useApplyTaxEntries() {
+export function useCancelInstallmentPlan() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (segments: Parameters<typeof taxService.applyTaxEntries>[0]) => taxService.applyTaxEntries(segments),
+    mutationFn: (planId: number) => taxService.cancelInstallmentPlan(planId),
     onSuccess: () => invalidateAll(queryClient, invalidate),
   })
 }
 
-export function useCreateInstallmentPlanFromSchedule() {
+export function useEditInstallmentRate() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (args: Parameters<typeof taxService.createPlanFromSchedule>) => taxService.createPlanFromSchedule(...args),
-    onSuccess: () => invalidateAll(queryClient, invalidate),
-  })
-}
-
-export function useRebuildInstallmentPlan() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (args: Parameters<typeof taxService.rebuildPlan>) => taxService.rebuildPlan(...args),
+    mutationFn: (rows: Parameters<typeof taxService.editInstallmentRate>[0]) => taxService.editInstallmentRate(rows),
     onSuccess: () => invalidateAll(queryClient, invalidate),
   })
 }

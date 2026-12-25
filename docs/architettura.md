@@ -20,7 +20,7 @@ flowchart LR
   API --- BE
 ```
 
-## 2. Schema del database (17 tabelle)
+## 2. Schema del database (19 tabelle)
 Tutte con RLS e policy `<tabella>_owner` per `authenticated`; `anon` senza privilegi. Le FK sono `ON DELETE RESTRICT` salvo dove indicato.
 
 ```mermaid
@@ -51,6 +51,8 @@ erDiagram
   transactions |o--o{ recurrence_occurrences : "transaction_id SET NULL"
   %% previsioni di incasso
   budget_items ||--o{ revenue_forecasts : "budget_item_id"
+  budget_items ||--o| clients : "budget_item_id"
+  transactions |o--o{ revenue_forecasts : "transaction_id SET NULL"
   %% fisco
   tax_parameters {
     bigint id PK
@@ -66,10 +68,10 @@ erDiagram
   }
 ```
 
-- Senza FK: `closed_months` (`unique (year, month)`), `tax_parameters` (`unique (year)`), `insights` (PK `month`, primo del mese; `payload` ≤128 KB, `memory` ≤32 KB).
+- Senza FK: `closed_months` (`unique (year, month)`), `tax_parameters` (`unique (year)`), `tax_credits` (`unique (year, tax)`), `insights` (PK `month`, primo del mese; `payload` ≤128 KB, `memory` ≤32 KB).
 - `budget_items.kind` (`income`/`expense`) decide il segno: gli importi sono sempre positivi. `budget_items.tax_role` (enum `tax_role`, unico) lega le voci alle imposte.
 - Nessun vincolo di unicità su `budget_entries` (voce+anno+mese+origine): più righe coesistono e i calcoli le sommano. `budget_entries.source`: `manual`, `revenue_driver`, `recurrence`, `tax`.
-- I "clienti" dell'app sono le voci di budget della macro-area `is_professional` (Impostazioni > Clienti). Le vecchie tabelle `clients`, `client_rates`, `worked_days` sono state eliminate (migrazione `20261205161636`).
+- I "clienti" dell'app sono le voci di budget della macro-area `is_professional` (Impostazioni > Clienti); `clients` è la loro scheda (chiave = la voce, senza nome proprio).
 
 ## 3. Funzioni SQL, trigger, job
 Tutte `security invoker` (valgono le RLS di chi chiama); firme ed errori in `docs/schema.md`.
@@ -79,7 +81,9 @@ Tutte `security invoker` (valgono le RLS di chi chiama); firme ed errori in `doc
 | `apply_recurrence` | RPC | frontend | crea per ogni data una riga `budget_entries` (`recurrence`) + una `recurrence_occurrences`; idempotente per data |
 | `regenerate_recurrence_occurrences` | RPC | frontend | dopo la modifica di una ricorrenza: elimina/riallinea le scadenze future non modificate a mano e crea le mancanti |
 | `archive_recurrence` | RPC | frontend | archivia e elimina le scadenze future non modificate (con le loro righe di budget) |
-| `replace_tax_entries` | RPC | frontend | sostituisce le righe `tax` del budget in un intervallo di mesi, senza toccare le altre origini |
+| `tax_snapshot`, `sync_taxes` | RPC | frontend | ricalcolo automatico: lettura unica con versione e scrittura unica di F24 e righe `tax` |
+| `save_installment_plan`, `edit_installment_rate`, `cancel_installment_plan`, `pay_f24` | RPC | frontend | rateizzare, modificare una rata, annullare, registrare un F24: tutto o niente |
+| `replace_tax_entries` | RPC | nessuno | non più usata; sostituisce le righe `tax` del budget in un intervallo di mesi, senza toccare le altre origini |
 | `move_category` | RPC | frontend (Voci e categorie, «Sposta») | sposta una categoria su un'altra voce; movimenti, budget e ricorrenze la seguono in cascata |
 | `sync_recurrence_classification` | funzione trigger | trigger su `recurrences` | se la ricorrenza cambia voce o categoria, le scadenze non ancora registrate seguono |
 | `prevent_archiving_recurring_category`, `prevent_archiving_with_recurrences` | funzioni trigger | trigger su `categories`, `budget_items`, `macro_areas` | non si archivia un elemento con una ricorrenza in corso |
@@ -89,7 +93,10 @@ Tutte `security invoker` (valgono le RLS di chi chiama); firme ed errori in `doc
 | `monthly_summary` | funzione | solo `ai_context` | una riga per mese/voce/categoria: reale, previsto, tipo, `is_tax`, `is_closed` |
 | `ai_context` | funzione | `/api/ai` (GET) | JSON ≤45.000 caratteri con il contesto per l'analisi IA |
 | `sync_revenue_forecast_entry` | funzione | trigger `revenue_forecasts_sync` | ricalcola la riga `revenue_driver` di voce+mese di incasso (somma giorni × tariffa); non tocca i mesi chiusi |
-| `delete_collected_revenue_forecasts` | funzione trigger | trigger `closed_months_delete_collected_forecasts` (insert su `closed_months`) | elimina le previsioni con mese di incasso = mese chiuso |
+| `create_client` | RPC | frontend | crea voce, categoria e scheda del cliente |
+| `collect_revenue`, `link_revenue_forecast` | RPC | frontend | crea un movimento di incasso per ogni previsione, o aggancia una previsione a un'entrata esistente |
+| `close_month_and_move` | RPC | frontend | chiude il mese e sposta le previsioni aperte indicate |
+| `guard_revenue_forecast`, `sync_forecasts_with_transaction`, `prevent_moving_collected_category`, `prevent_archiving_with_open_forecasts` | funzioni trigger | trigger su `revenue_forecasts`, `transactions`, `categories`, `budget_items`, `macro_areas` | tengono coerenti gli agganci (vedi schema.md) |
 | `sync_occurrence_budget_entry_amount` | trigger `recurrence_occurrences_sync_amount` | trigger | l'importo di una scadenza si copia nella sua riga di budget |
 | `delete_occurrence_budget_entry` | trigger `recurrence_occurrences_delete_entry` | trigger | eliminare una scadenza elimina la sua riga di budget |
 | `flag_manually_modified_occurrence` | trigger `recurrence_occurrences_flag_modified` (before) | trigger | marca `is_manually_modified` se l'importo cambia fuori da `regenerate` |
@@ -118,19 +125,19 @@ Il frontend usa la chiave pubblica (`VITE_SUPABASE_ANON_KEY`) con l'utente logga
 | `ClassificationService` | `macro_areas`, `budget_items`, `categories` | `move_category` |
 | `AccountsService` | `accounts`, `opening_balances`, `transactions` | – |
 | `TransactionsService` | `transactions` | – |
-| `BudgetService` | `budget_entries`, `closed_months` | – |
+| `BudgetService` | `budget_entries`, `closed_months` | `close_month_and_move` |
 | `RecurrencesService` | `recurrences`, `recurrence_occurrences` | `apply_recurrence`, `regenerate_recurrence_occurrences`, `archive_recurrence` |
-| `RevenueService` | `revenue_forecasts` | – |
-| `TaxService` | `tax_parameters`, `installment_plans`, `installments`, `installment_lines`, `f24_deadlines` | `replace_tax_entries` |
+| `RevenueService` | `revenue_forecasts`, `clients` | `create_client`, `collect_revenue`, `link_revenue_forecast` |
+| `TaxService` | `tax_parameters`, `installment_plans`, `installments`, `installment_lines`, `f24_deadlines`, `tax_credits` | `tax_snapshot`, `sync_taxes`, `save_installment_plan`, `edit_installment_rate`, `cancel_installment_plan`, `pay_f24`, `apply_tax_credit` |
 | `ExportService` | nessuna (i dati li leggono gli altri servizi) | `POST /api/export` con il token della sessione |
 | `InsightsService` | `insights` (lettura diretta: la pagina Analisi IA non passa da `/api/ai`) | – |
 
-Rotte (`frontend/src/paths.ts`): `/`, `/login`, `/transactions[/new|/:id/edit]`, `/cash-flow` (+ `/statistics`, `/ai-analysis`), `/budget`, `/tax` (+ `/f24`, `/installments`, `/parameters`), `/settings` (+ `/structure`, `/accounts`, `/recurrences`, `/clients`, `/export`). Pagine in `frontend/src/pages/`, calcoli di vista in `frontend/src/lib/` e `shared/src/`.
+Rotte (`frontend/src/paths.ts`): `/`, `/login`, `/transactions[/new|/:id/edit]`, `/cash-flow` (+ `/statistics`, `/ai-analysis`), `/budget`, `/tax` (+ `/f24`, `/installments`, `/parameters`), `/settings` (+ `/structure`, `/accounts`, `/recurrences`, `/clients`, `/clients/:id`, `/export`). Pagine in `frontend/src/pages/`, calcoli di vista in `frontend/src/lib/` e `shared/src/`.
 
 ## 6. Flussi
 **Chiusura del mese** (`BudgetService.closeMonth`, dialog `MonthCloseDialog`)
 1. Insert in `closed_months` (riaprire = delete della riga).
-2. Il trigger elimina le `revenue_forecasts` con quel mese di incasso; la riga `revenue_driver` resta (il sync esce perché il mese è chiuso). Riaprire non ripristina le previsioni.
+2. Le previsioni di incasso restano. Se nel mese ce ne sono di aperte, la finestra le elenca e chiama `close_month_and_move`: prima le sposta, poi chiude.
 3. `computeMonthlyValues` (`shared/`) mostra il reale per i mesi chiusi e il previsto per gli altri; `applyTaxEntries` salta i mesi chiusi.
 
 **Ricorrenze** (`RecurrencesService`, pagina `/settings/recurrences`)
@@ -143,12 +150,13 @@ Rotte (`frontend/src/paths.ts`): `/`, `/login`, `/transactions[/new|/:id/edit]`,
 **Previsioni di incasso** (`RevenueService`, `revenue_forecasts`: voce, mese di competenza, mese di incasso, `days`, `daily_rate`)
 1. Ogni insert/update/delete ricalcola la riga `budget_entries` `revenue_driver` di voce+mese di incasso (somma `days × daily_rate`); mese chiuso = nessuna modifica.
 2. Eliminare una previsione in un mese aperto toglie o ricalcola la riga di budget.
+3. «Incassato» (`collect_revenue`) crea un movimento per ogni previsione e lo aggancia; un'entrata già registrata si aggancia con `link_revenue_forecast`, anche dalla proposta dopo «Nuovo movimento».
 
 **Imposte e F24** (`TaxService`, pagine `/tax/*`)
-1. Parametri per anno in `tax_parameters`; calcolo in `shared/` (`taxable-base`, `substitute-tax`, `advances-balance`, `installment-*`, `buildF24Calendar`). Le voci fiscali si riconoscono da `budget_items.tax_role`.
-2. "Applica al budget" (pagina F24): `applyTaxEntries` chiama `replace_tax_entries` per ogni tratto di mesi aperti; sostituisce solo le righe `tax`.
-3. Calendario: `f24_deadlines` si crea/aggiorna dal calcolo (non tocca scadenze pagate né con importo manuale).
-4. "Pago": `PayF24Dialog` crea un movimento in `transactions` e lo collega con `f24_deadlines.transaction_id`.
+1. Parametri per anno in `tax_parameters`; calcolo in `shared/` (`taxable-base`, `substitute-tax`, `advances-balance`, `installment-*`, `buildF24Calendar`). Le voci fiscali si riconoscono da `budget_items.tax_role`. Gli anni si calcolano in catena (`frontend/src/lib/tax-chain.ts`): saldo e credito di un anno entrano nel successivo.
+2. Ricalcolo automatico (`lib/use-tax-sync.ts`, montato da `TaxSyncBanner`): all'apertura, dopo ogni modifica e al ritorno sull'app legge `tax_snapshot`, calcola con `lib/tax-sync.ts` e scrive con `sync_taxes` solo se qualcosa cambia. Scadenze dalle tasse effettive (solo incassato), righe `tax` del budget dalle previste.
+3. Restano fermi: scadenze versate, importi a mano, rate, mesi chiusi, anni senza parametri.
+4. "Pago" (`PayF24Dialog`, `pay_f24`), "Rateizza" (`SplitPlanDialog`, `save_installment_plan`) e modifica di una rata (`F24RateDialog`, `edit_installment_rate`): una transazione ciascuno.
 
 **Export su Google Sheet** (`useCloseMonth`, pagina `/settings/export`)
 1. Alla chiusura di un mese (o dal pulsante in Impostazioni > Export, con scelta dell'anno) il frontend rilegge i dati dell'anno, costruisce le tre schede con `lib/export-tables.ts` (cifre come numeri in euro, spese negative) e le invia a `POST /api/export`.

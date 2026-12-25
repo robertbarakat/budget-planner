@@ -1,5 +1,6 @@
 import { computeSubstituteTax, computeTaxableBaseAndInps, eurosToCents, percentOfCents } from 'budget-planner-shared'
 import { formatAbsoluteAmount } from './format-amount.ts'
+import type { RowOf } from '../api/base-service.ts'
 import type { AdvanceMethod } from './tax-parameters-form.ts'
 
 export interface TaxSummaryParameters {
@@ -11,15 +12,49 @@ export interface TaxSummaryParameters {
   secondAdvanceDueDate: string
   firstAdvanceMethod: AdvanceMethod
   secondAdvanceMethod: AdvanceMethod
-  /** Percentuale del dovuto per ogni acconto (50 e 50; la decide l'utente). */
-  firstAdvancePercent: number
-  secondAdvancePercent: number
+  /** Percentuale del dovuto per ogni acconto, distinta per tributo (la decide l'utente). */
+  substituteTaxFirstAdvancePercent: number
+  substituteTaxSecondAdvancePercent: number
+  inpsFirstAdvancePercent: number
+  inpsSecondAdvancePercent: number
+}
+
+/** Parametri di un anno pronti per il calcolo; null se mancano o non hanno le date degli acconti. */
+export function toSummaryParameters(p: RowOf<'tax_parameters'> | null | undefined): TaxSummaryParameters | null {
+  if (!p || !p.first_advance_due_date || !p.second_advance_due_date) return null
+  return {
+    profitabilityCoefficient: p.profitability_coefficient,
+    inpsRate: p.inps_rate,
+    substituteTaxRate: p.substitute_tax_rate,
+    activityStartYear: p.activity_start_year,
+    firstAdvanceDueDate: p.first_advance_due_date,
+    secondAdvanceDueDate: p.second_advance_due_date,
+    firstAdvanceMethod: p.first_advance_method,
+    secondAdvanceMethod: p.second_advance_method,
+    substituteTaxFirstAdvancePercent: p.substitute_tax_first_advance_percent,
+    substituteTaxSecondAdvancePercent: p.substitute_tax_second_advance_percent,
+    inpsFirstAdvancePercent: p.inps_first_advance_percent,
+    inpsSecondAdvancePercent: p.inps_second_advance_percent,
+  }
 }
 
 /** Importo in euro con il testo che spiega come ci siamo arrivati; `amount` è null se non si può calcolare. */
 export interface TaxLine {
+  /** Da versare (al netto del credito scalato). */
   amount: number | null
   explanation: string
+  /** Quanto direbbe il calcolo (al netto del credito); uguale ad `amount` se non c'è un valore già deciso. */
+  computed: number | null
+  /** Credito scalato su questo acconto. */
+  credit: number
+}
+
+export type TaxKind = 'substituteTax' | 'inps'
+
+/** Credito dell'anno prima che l'utente ha deciso di scalare sul primo e sul secondo acconto. */
+export interface AppliedCredit {
+  first: number
+  second: number
 }
 
 export interface AdvanceSummary {
@@ -39,11 +74,16 @@ export interface TaxSummary {
   inpsDue: number
   /** INPS pagata nell'anno: saldo dell'anno prima + acconti dell'anno (versati o previsti). Si deduce dall'imponibile. */
   inpsPaid: number
+  /** Imposta che si paga nell'anno: saldo dell'anno prima + acconti dell'anno (versati o previsti). Solo per il riepilogo. */
+  substituteTaxInYear: number
   substituteTax: number
   advances: AdvanceSummary[]
   /** Saldo = dovuto - acconti; null se un acconto non è calcolabile. */
   substituteTaxBalance: number | null
   inpsBalance: number | null
+  /** Versato in eccesso rispetto al dovuto dell'anno (acconti + credito scalato - dovuto), per tributo. */
+  substituteTaxExcess: number
+  inpsExcess: number
 }
 
 export interface TaxSummaryInput {
@@ -59,16 +99,13 @@ export interface TaxSummaryInput {
   previous: { substituteTax: number; inpsDue: number } | null
   /** Acconti già decisi (rate, versati o modificati a mano), per posizione (primo, secondo); `undefined` = segue il calcolo. */
   confirmedAdvances?: { substituteTax: readonly (number | undefined)[]; inps: readonly (number | undefined)[] }
+  /** Credito scalato sugli acconti: conta come già versato nel saldo dell'anno, una volta sola. */
+  appliedCredit?: { substituteTax: AppliedCredit; inps: AppliedCredit }
 }
 
 const pct = (n: number) => String(n).replace('.', ',')
 const toEuros = (cents: number) => cents / 100
 const fmt = (euros: number) => formatAbsoluteAmount(euros)
-
-function savedLine(values: readonly (number | undefined)[] | undefined, index: number): TaxLine | null {
-  const amount = values?.[index]
-  return amount === undefined ? null : { amount, explanation: `Già deciso (rate, versato o modificato a mano): ${fmt(amount)}.` }
-}
 
 /** Incassi stimati a fine anno: per l'anno in corso mesi chiusi reali + mesi aperti dal budget; per gli anni passati i reali. */
 export function estimateCollections(
@@ -104,12 +141,12 @@ export function priorBalances(
 /**
  * Importi degli acconti dell'anno già decisi, per posizione (primo, secondo):
  * - il primo acconto pagato a rate vale la somma del capitale delle rate;
- * - le scadenze singole valgono se sono versate (movimento collegato) o modificate a mano; la posizione si riconosce dalla data.
+ * - le scadenze singole valgono se sono versate (movimento collegato) o modificate a mano; primo o secondo lo dice
+ *   `advance_position`, mai la data (che si può cambiare nei parametri anche dopo il versamento).
  */
 export function confirmedAdvanceAmounts(
-  deadlines: readonly { reference_year: number; tax_type: string; due_date: string; amount: number; transaction_id: number | null; installment_id: number | null; is_amount_manual: boolean }[],
+  deadlines: readonly { reference_year: number; tax_type: string; amount: number; transaction_id: number | null; installment_id: number | null; is_amount_manual: boolean; advance_position: number | null }[],
   installments: readonly { tax_type: string; reference_year: number; principal: number }[],
-  dates: { first: string; second: string },
   year: number,
 ): { substituteTax: (number | undefined)[]; inps: (number | undefined)[] } {
   const of = (type: string) => {
@@ -119,7 +156,7 @@ export function confirmedAdvanceAmounts(
     for (const d of deadlines) {
       if (d.installment_id !== null || d.reference_year !== year || d.tax_type !== type) continue
       if (d.transaction_id === null && !d.is_amount_manual) continue
-      const index = d.due_date === dates.first ? 0 : d.due_date === dates.second ? 1 : -1
+      const index = (d.advance_position ?? 0) - 1
       if (index < 0 || (index === 0 && result[0] !== undefined)) continue
       result[index] = Number(d.amount)
     }
@@ -142,28 +179,45 @@ export function buildTaxSummary(input: TaxSummaryInput): TaxSummary {
   const { taxableBaseCents, inpsDueCents } = computeTaxableBaseAndInps(estimatedCents, rates)
 
   const noAdvances = year <= p.activityStartYear
-  const percents = [p.firstAdvancePercent, p.secondAdvancePercent]
   const methods = [p.firstAdvanceMethod, p.secondAdvanceMethod]
+  const percents: Record<TaxKind, number[]> = {
+    substituteTax: [p.substituteTaxFirstAdvancePercent, p.substituteTaxSecondAdvancePercent],
+    inps: [p.inpsFirstAdvancePercent, p.inpsSecondAdvancePercent],
+  }
+  const creditOf = (tax: TaxKind): number[] => {
+    const credit = input.appliedCredit?.[tax]
+    return [eurosToCents(credit?.first ?? 0), eurosToCents(credit?.second ?? 0)]
+  }
 
-  const advancesOf = (tax: 'substituteTax' | 'inps', dueCents: number, previousDue: number | null): TaxLine[] => {
+  const advancesOf = (tax: TaxKind, dueCents: number, previousDue: number | null): TaxLine[] => {
+    // Quanto è già previsto: versato o da versare, più il credito scalato (altrimenti il previsionale lo richiederebbe di nuovo).
     let committed = 0
     return [0, 1].map((i) => {
-      const saved = savedLine(input.confirmedAdvances?.[tax], i)
-      let line: TaxLine
-      if (noAdvances) line = { amount: 0, explanation: 'Primo anno di attività: nessun acconto dovuto.' }
-      else if (saved) line = saved
-      else if (methods[i] === 'historic') {
-        line =
+      const percent = percents[tax][i] ?? 0
+      let grossCents: number | null
+      let explanation: string
+      if (noAdvances) {
+        grossCents = 0
+        explanation = 'Primo anno di attività: nessun acconto dovuto.'
+      } else if (methods[i] === 'historic') {
+        grossCents = previousDue === null ? null : percentOfCents(eurosToCents(previousDue), percent)
+        explanation =
           previousDue === null
-            ? { amount: null, explanation: "Storico: manca il dovuto dell'anno scorso (parametri o incassi), importo non calcolabile." }
-            : { amount: toEuros(percentOfCents(eurosToCents(previousDue), percents[i] ?? 0)), explanation: `Storico: ${pct(percents[i] ?? 0)}% del dovuto dell'anno scorso (${fmt(previousDue)}).` }
+            ? "Storico: manca il dovuto dell'anno scorso (parametri o incassi), importo non calcolabile."
+            : `Storico: ${pct(percent)}% del dovuto dell'anno scorso (${fmt(previousDue)}).`
       } else {
-        const cumulative = Math.min(100, percents.slice(0, i + 1).reduce((a, b) => a + b, 0))
-        const cents = Math.max(0, percentOfCents(dueCents, cumulative) - committed)
-        line = { amount: toEuros(cents), explanation: `Previsionale: ${pct(cumulative)}% del dovuto stimato a fine anno (${fmt(toEuros(dueCents))}) meno ${fmt(toEuros(committed))} già previsti.` }
+        const cumulative = Math.min(100, percents[tax].slice(0, i + 1).reduce((a, b) => a + b, 0))
+        grossCents = Math.max(0, percentOfCents(dueCents, cumulative) - committed)
+        explanation = `Previsionale: ${pct(cumulative)}% del dovuto dell'anno (${fmt(toEuros(dueCents))}) meno ${fmt(toEuros(committed))} già previsti.`
       }
-      committed += eurosToCents(line.amount ?? 0)
-      return line
+      const creditCents = noAdvances ? 0 : (creditOf(tax)[i] ?? 0)
+      const computedCents = grossCents === null ? null : Math.max(0, grossCents - creditCents)
+      if (creditCents > 0) explanation += ` Meno ${fmt(toEuros(creditCents))} di credito scalato.`
+      const saved = noAdvances ? undefined : input.confirmedAdvances?.[tax][i]
+      const amount = saved ?? (computedCents === null ? null : toEuros(computedCents))
+      if (saved !== undefined) explanation = `Già deciso (rate, versato o modificato a mano): ${fmt(saved)}.`
+      committed += eurosToCents(amount ?? 0) + creditCents
+      return { amount, explanation, computed: computedCents === null ? null : toEuros(computedCents), credit: toEuros(creditCents) }
     })
   }
 
@@ -186,20 +240,24 @@ export function buildTaxSummary(input: TaxSummaryInput): TaxSummary {
     inps: inpsAdvances[i] as TaxLine,
   }))
 
-  const balance = (dueCents: number, lines: readonly TaxLine[]): number | null => {
-    if (lines.some((l) => l.amount === null)) return null
-    return toEuros(Math.max(0, dueCents - lines.reduce((s, l) => s + eurosToCents(l.amount ?? 0), 0)))
-  }
+  // Versato o previsto sull'anno = acconti + credito scalato.
+  const covered = (lines: readonly TaxLine[]) => lines.reduce((s, l) => s + eurosToCents(l.amount ?? 0) + eurosToCents(l.credit), 0)
+  const balance = (dueCents: number, lines: readonly TaxLine[]): number | null =>
+    lines.some((l) => l.amount === null) ? null : toEuros(Math.max(0, dueCents - covered(lines)))
+  const excess = (dueCents: number, lines: readonly TaxLine[]) => toEuros(Math.max(0, covered(lines) - dueCents))
   return {
     collectionsToDate: toEuros(toDateCents),
     collections: toEuros(estimatedCents),
     taxableBase: toEuros(taxableBaseCents),
     inpsDue: toEuros(inpsDueCents),
     inpsPaid: toEuros(tax.inpsPaidInYearCents),
+    substituteTaxInYear: toEuros(eurosToCents(input.priorBalances.substituteTax) + taxAdvances.reduce((s, l) => s + eurosToCents(l.amount ?? 0), 0)),
     substituteTax: toEuros(tax.taxCents),
     advances,
     substituteTaxBalance: balance(tax.taxCents, taxAdvances),
     inpsBalance: balance(inpsDueCents, inpsAdvances),
+    substituteTaxExcess: excess(tax.taxCents, taxAdvances),
+    inpsExcess: excess(inpsDueCents, inpsAdvances),
   }
 }
 

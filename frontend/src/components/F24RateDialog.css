@@ -1,0 +1,41 @@
+.rate-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.rate-form__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rate-form__row legend {
+  padding: 0;
+  margin-bottom: var(--space-4);
+  font-weight: 600;
+}
+
+.rate-form__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-5);
+}
+
+.rate-form__fields input {
+  width: 100%;
+  min-width: 0;
+}
+
+.rate-form__total {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.rate-form__error {
+  color: var(--color-negative);
+}

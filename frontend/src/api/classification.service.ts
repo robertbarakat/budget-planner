@@ -1,5 +1,6 @@
 import { ArchivableService, unwrap } from './base-service.ts'
 import { getSupabase, type TypedSupabaseClient } from './supabase.ts'
+import { toRuleError } from './api-error.ts'
 
 /**
  * Area "classificazione": macro-aree, voci di budget e categorie
@@ -23,7 +24,9 @@ export class ClassificationService {
    * della categoria e ricorrenze omonime. Fa tutto la funzione SQL `move_category`, in un'unica transazione.
    */
   async moveCategoryToBudgetItem(categoryId: number, budgetItemId: number): Promise<void> {
-    unwrap(await this.getClient().rpc('move_category', { p_category_id: categoryId, p_budget_item_id: budgetItemId }))
+    const result = await this.getClient().rpc('move_category', { p_category_id: categoryId, p_budget_item_id: budgetItemId })
+    if (result.error) throw toRuleError(result.error)
+    unwrap(result)
   }
 }
 

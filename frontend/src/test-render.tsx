@@ -8,7 +8,7 @@ import { SnackbarProvider } from './components/Snackbar.tsx'
 import { routes } from './routes.tsx'
 
 /** Servizio di accesso simulato per i test; `signedIn` imposta la sessione di partenza. */
-export function fakeAuth(signedIn: boolean, overrides: Partial<AuthApi> = {}): AuthApi {
+export function fakeAuth(signedIn: boolean, overrides: Partial<AuthApi> = {}): AuthApi & { signOutRemote(): Promise<void> } {
   let current: Session | null = signedIn ? ({ access_token: 'test' } as Session) : null
   const listeners = new Set<(s: Session | null) => void>()
   const emit = () => listeners.forEach((l) => l(current))
@@ -23,6 +23,11 @@ export function fakeAuth(signedIn: boolean, overrides: Partial<AuthApi> = {}): A
       emit()
     },
     signOut: async () => {
+      current = null
+      emit()
+    },
+    // La sessione cade da sola (scadenza), senza «Esci».
+    signOutRemote: async () => {
       current = null
       emit()
     },

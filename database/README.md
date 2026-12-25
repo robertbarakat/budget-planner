@@ -1,7 +1,7 @@
 # Database
 
 Supabase Postgres. Directory di lavoro della CLI: `database/`. Regole in `CLAUDE.md`, schema in `docs/schema.md`.
-Migrazioni in `supabase/migrations` (50), dati iniziali solo locali in `supabase/seed.sql`.
+Migrazioni in `supabase/migrations` (51), dati iniziali solo locali in `supabase/seed.sql`.
 
 **Nessuna modifica al DB vero (scritture, migrazioni, cancellazioni) senza autorizzazione esplicita dell'utente.** Un solo DB per preview e produzione.
 
@@ -23,7 +23,7 @@ Mai modificare una migrazione già applicata: se ne crea una nuova. Prima si pro
 **Regola versioni**: dopo `apply_migration` sul DB vero, si rinomina il file locale con la versione (timestamp) restituita dal DB, così i nomi in `migrations/` coincidono con quelli del DB vero.
 
 ## Test SQL (pgTAP)
-21 file in `supabase/tests/`, 465 test, tutti passano. Ogni file gira in una transazione annullata: non lascia dati. Elenco: `ls supabase/tests` (vincoli, RLS, ricorrenze, fiscale, rateizzazioni, F24, import, `monthly_summary`, `insights`, `ai_context`, chiusura mese). Con una nuova tabella o un nuovo vincolo si aggiunge il test.
+25 file in `supabase/tests/`, 649 test, tutti passano. Ogni file gira in una transazione annullata: non lascia dati. Elenco: `ls supabase/tests` (vincoli, RLS, ricorrenze, fiscale, rateizzazioni, F24, import, `monthly_summary`, `insights`, `ai_context`, chiusura mese). Con una nuova tabella o un nuovo vincolo si aggiunge il test.
 
 ## Progetto remoto
 Progetto `budget-planner`, ref `joknxejlzsaogyuggzsy`, regione eu-west-1.

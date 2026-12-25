@@ -1,4 +1,4 @@
--- Chiusura del mese: le previsioni di incasso di quel mese spariscono, il budget no.
+-- Chiusura del mese: le previsioni di incasso restano, il budget del mese chiuso non cambia.
 -- Esegui con `npx supabase test db`, da database/. Tutto gira in una transazione annullata a fine file.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -19,19 +19,17 @@ set local role authenticated;
 select lives_ok($$insert into public.closed_months (year, month) values (2030, 5)$$, 'chiudere il mese riesce (RLS valida)');
 reset role;
 
-select is((select count(*)::int from public.revenue_forecasts where collection_year = 2030 and collection_month = 5), 0, 'la previsione del mese chiuso è sparita');
+select is((select count(*)::int from public.revenue_forecasts where collection_year = 2030 and collection_month = 5), 1, 'la previsione del mese chiuso resta');
 select is((select count(*)::int from public.revenue_forecasts where collection_year = 2030 and collection_month = 6), 1, 'quella di un altro mese resta');
 select is((select amount from public.budget_entries where source = 'revenue_driver' and year = 2030 and month = 5), 3000.00::numeric, 'la riga di budget del mese chiuso non cambia');
 select is((select amount from public.budget_entries where source = 'revenue_driver' and year = 2030 and month = 6), 1500.00::numeric, 'la riga di budget dell''altro mese non cambia');
+select hasnt_function('public', 'delete_collected_revenue_forecasts', 'la vecchia funzione che cancellava non c''è più');
 
--- Riaprire il mese non ripristina nulla
 delete from public.closed_months where year = 2030 and month = 5;
-select is((select count(*)::int from public.revenue_forecasts where collection_year = 2030 and collection_month = 5), 0, 'riaprendo il mese la previsione non torna');
-select is((select count(*)::int from public.budget_entries where source = 'revenue_driver' and year = 2030 and month = 5), 1, 'e la riga di budget resta');
+select is((select count(*)::int from public.budget_entries where source = 'revenue_driver' and year = 2030 and month = 5), 1, 'riaprendo la riga di budget resta una sola');
 
--- Chiudere un mese senza previsioni non fa nulla
 select lives_ok($$insert into public.closed_months (year, month) values (2030, 7)$$, 'chiudere un mese senza previsioni riesce');
-select is((select count(*)::int from public.revenue_forecasts), 1, 'le altre previsioni restano');
+select is((select count(*)::int from public.revenue_forecasts), 2, 'le previsioni restano');
 
 select * from finish();
 rollback;

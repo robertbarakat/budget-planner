@@ -5,35 +5,83 @@
   max-width: calc(var(--sidebar-width) * 4);
 }
 
+.tax-page__part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
 .tax-page__note {
   color: var(--color-text-muted);
 }
 
-.tax-page__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: var(--space-4);
-}
-
-.tax-page__grid > div,
-.tax-page__advance {
+.tax-page__card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-5) var(--space-6);
+  gap: var(--space-6);
+  padding: var(--space-6);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
 
-.tax-page__grid dt,
-.tax-page__advance h4 {
+.tax-table__forecast th,
+.tax-table__forecast .tax-page__value {
   color: var(--color-text-muted);
+  font-style: italic;
+  font-weight: var(--font-weight-medium);
+}
+
+.tax-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tax-table th {
+  text-align: left;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
 }
 
-.tax-page__grid dd,
+.tax-table thead th,
+.tax-table td {
+  text-align: right;
+}
+
+.tax-table th,
+.tax-table td {
+  padding: var(--space-4) 0 var(--space-4) var(--space-4);
+  vertical-align: top;
+}
+
+.tax-table th:first-child,
+.tax-table td:first-child {
+  padding-left: 0;
+}
+
+.tax-table tbody {
+  border-top: 1px solid var(--color-border);
+}
+
+.tax-table th .tax-page__why {
+  display: block;
+  font-weight: normal;
+}
+
+.tax-table .tax-page__value {
+  white-space: nowrap;
+}
+
+.tax-table .tax-table__notes td {
+  padding-top: 0;
+  padding-left: 0;
+  text-align: left;
+}
+
+.tax-table__notes p {
+  margin: 0;
+}
+
 .tax-page__value {
   font-weight: var(--font-weight-semibold);
 }
@@ -77,4 +125,46 @@
   color: var(--color-on-primary);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
+}
+
+/* Cifre comuni alle due tasse: al centro delle due colonne. */
+.tax-table td[colspan='2'] {
+  text-align: center;
+}
+
+/* Telefono: schede al posto della tabella. */
+.tax-page__card,
+.tax-page__rows {
+  margin: 0;
+}
+
+.tax-page__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) 0;
+}
+
+.tax-page__rows .tax-page__row + .tax-page__row {
+  border-top: 1px solid var(--color-border);
+}
+
+.tax-page__row dt .tax-page__why {
+  display: block;
+}
+
+.tax-page__row dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.tax-page__row .tax-page__row-note {
+  grid-column: 1 / -1;
+  white-space: normal;
+}
+
+.tax-page__row--forecast,
+.tax-page__row--forecast .tax-page__value {
+  color: var(--color-text-muted);
+  font-style: italic;
 }

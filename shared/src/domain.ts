@@ -13,6 +13,8 @@ export type Recurrence = Tables<'recurrences'>
 export type RecurrenceOccurrence = Tables<'recurrence_occurrences'>
 export type ClosedMonth = Tables<'closed_months'>
 export type RevenueForecast = Tables<'revenue_forecasts'>
+/** Scheda anagrafica di un cliente: il nome sta sulla voce di budget (`budget_item_id`). */
+export type Client = Tables<'clients'>
 
 export type NewTransaction = TablesInsert<'transactions'>
 export type TransactionUpdate = TablesUpdate<'transactions'>

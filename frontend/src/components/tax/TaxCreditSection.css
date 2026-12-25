@@ -1,0 +1,34 @@
+.tax-credit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.tax-credit__item {
+  align-items: flex-start;
+}
+
+.tax-credit__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.tax-credit__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.tax-credit__preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.tax-credit__position dt,
+.tax-credit__note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

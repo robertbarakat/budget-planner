@@ -6,6 +6,7 @@ import { usePullToRefresh } from './lib/use-pull-to-refresh.ts'
 import SideNav from './components/SideNav.tsx'
 import MobileNav from './components/MobileNav.tsx'
 import OfflineBanner from './components/OfflineBanner.tsx'
+import TaxSyncBanner from './components/TaxSyncBanner.tsx'
 import UpdateBanner from './components/UpdateBanner.tsx'
 import './App.css'
 
@@ -24,6 +25,7 @@ export default function App() {
     <div className="app-shell">
       <div className="app-notices">
         <OfflineBanner />
+        <TaxSyncBanner />
         <UpdateBanner />
       </div>
       <SideNav />

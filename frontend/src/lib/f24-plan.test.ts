@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { deadlineStatus, planDeadlines } from './f24-plan.ts'
 import type { TaxSummary } from './tax-summary.ts'
 
-const line = (amount: number | null) => ({ amount, explanation: '' })
+const line = (amount: number | null) => ({ amount, explanation: '', computed: amount, credit: 0 })
 const summary = (adv: [number, number], inps: [number, number], taxBalance: number, inpsBalance: number): TaxSummary => ({
-  collectionsToDate: 0, collections: 0, taxableBase: 0, inpsDue: 0, inpsPaid: 0, substituteTax: 0,
+  collectionsToDate: 0, collections: 0, taxableBase: 0, inpsDue: 0, inpsPaid: 0, substituteTaxInYear: 0, substituteTax: 0,
   advances: [
     { position: 'first', dueDate: '2026-06-30', method: 'historic', substituteTax: line(adv[0]), inps: line(inps[0]) },
     { position: 'second', dueDate: '2026-11-30', method: 'forecast', substituteTax: line(adv[1]), inps: line(inps[1]) },
   ],
-  substituteTaxBalance: taxBalance, inpsBalance,
+  substituteTaxBalance: taxBalance, inpsBalance, substituteTaxExcess: 0, inpsExcess: 0,
 })
 
 describe('planDeadlines', () => {
@@ -34,9 +34,10 @@ describe('planDeadlines', () => {
 
 describe('deadlineStatus', () => {
   it('versata solo con un movimento collegato; scaduta se la data è passata', () => {
-    expect(deadlineStatus({ due_date: '2020-01-01', transaction_id: 5 }, '2026-11-08')).toBe('paid')
-    expect(deadlineStatus({ due_date: '2020-01-01', transaction_id: null }, '2026-11-08')).toBe('overdue')
-    expect(deadlineStatus({ due_date: '2030-01-01', transaction_id: null }, '2026-11-08')).toBe('due')
+    expect(deadlineStatus({ due_date: '2020-01-01', transaction_id: 5, amount: 10 }, '2026-11-08')).toBe('paid')
+    expect(deadlineStatus({ due_date: '2020-01-01', transaction_id: null, amount: 10 }, '2026-11-08')).toBe('overdue')
+    expect(deadlineStatus({ due_date: '2020-01-01', transaction_id: null, amount: 0 }, '2026-11-08')).toBe('none')
+    expect(deadlineStatus({ due_date: '2030-01-01', transaction_id: null, amount: 10 }, '2026-11-08')).toBe('due')
   })
 })
 

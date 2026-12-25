@@ -3,8 +3,8 @@ import { createCrudHooks } from './crud-hooks.ts'
 import { queryKeys } from './query-keys.ts'
 import { transactionsService, type TransactionFilters } from './transactions.service.ts'
 
-// Un movimento cambia saldi, cassa e consuntivo del budget: invalidiamo anche conti e budget.
-const invalidate = [queryKeys.transactions.all, queryKeys.accounts.all, queryKeys.budget.all] as const
+// Un movimento cambia saldi, cassa e consuntivo del budget: invalidiamo anche conti, budget e ricavi (incassi agganciati).
+const invalidate = [queryKeys.transactions.all, queryKeys.accounts.all, queryKeys.budget.all, queryKeys.revenue.all] as const
 
 const transactions = createCrudHooks({ service: transactionsService, key: queryKeys.transactions.all, invalidate })
 

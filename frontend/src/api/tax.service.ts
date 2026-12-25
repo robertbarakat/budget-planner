@@ -1,20 +1,12 @@
-import { AppError } from './api-error.ts'
+import type { Json } from 'budget-planner-shared'
+import type { PayMovement } from '../lib/f24-pay.ts'
+import type { TaxSnapshot, TaxSyncPlan } from '../lib/tax-sync.ts'
+import { AppError, toAppError, toRuleError } from './api-error.ts'
 import { BaseService, unwrap, type InsertOf, type RowOf } from './base-service.ts'
-import { toReplaceArgs, toReplaceResult, type BudgetEntryDraft, type MonthRange, type ReplaceResult } from './month-range.ts'
 import { getSupabase, type TypedSupabaseClient } from './supabase.ts'
 
 /** Valori dei parametri di un anno (tutto tranne l'id e l'anno, che è la chiave). */
 export type TaxParametersValues = Omit<InsertOf<'tax_parameters'>, 'year'>
-
-/** Scadenza calcolata da salvare nel calendario (importo in euro). */
-export interface PlannedDeadline {
-  /** Id della rata, se la scadenza è una rata di una rateizzazione. */
-  installmentId?: number
-  referenceYear: number
-  taxType: RowOf<'f24_deadlines'>['tax_type']
-  dueDate: string
-  amount: number
-}
 
 /** Riga di capitale di una rateizzazione (importi in euro). */
 export interface PlanLineValues {
@@ -22,6 +14,8 @@ export interface PlanLineValues {
   referenceYear: number
   quota: number
   lastNumber: number | null
+  /** Capitale intero della riga: se c'è, le rate devono sommare a questo importo. */
+  total?: number
 }
 
 /** Una rata per riga di capitale (importi in euro). */
@@ -32,15 +26,33 @@ export interface PlanRowValues {
   referenceYear: number
   principal: number
   interest: number
+  /** Interessi scritti a mano (il calcolo non li cambia). */
+  interestManual?: boolean
 }
 
-const rowKey = (r: { number: number; taxType: string; referenceYear: number }) => `${r.number}|${r.taxType}|${r.referenceYear}`
-const sumCents = (rows: readonly { principal: number }[]) => Math.round(rows.reduce((s, r) => s + r.principal * 100, 0)) / 100
+export interface SavePlanInput {
+  /** `null` = nuova rateizzazione. */
+  planId: number | null
+  description: string
+  lines: readonly PlanLineValues[]
+  rows: readonly PlanRowValues[]
+}
 
-export interface SyncResult {
-  created: number
-  updated: number
-  kept: number
+export interface PayF24Input {
+  deadlineIds: readonly number[]
+  date: string
+  accountId: number
+  comment: string
+  movements: readonly PayMovement[]
+}
+
+/** "Scala": quanto togliere da primo e secondo acconto di un tributo, con i nuovi importi delle scadenze (0 = da togliere). */
+export interface ApplyCreditInput {
+  year: number
+  tax: RowOf<'tax_credits'>['tax']
+  first: number
+  second: number
+  deadlines: readonly { dueDate: string; amount: number }[]
 }
 
 /**
@@ -53,6 +65,7 @@ export class TaxService {
   readonly installments: BaseService<'installments'>
   readonly installmentLines: BaseService<'installment_lines'>
   readonly f24Deadlines: BaseService<'f24_deadlines'>
+  readonly credits: BaseService<'tax_credits'>
   private readonly getClient: () => TypedSupabaseClient
 
   constructor(getClient: () => TypedSupabaseClient = getSupabase) {
@@ -62,6 +75,32 @@ export class TaxService {
     this.installments = new BaseService('installments', getClient)
     this.installmentLines = new BaseService('installment_lines', getClient)
     this.f24Deadlines = new BaseService('f24_deadlines', getClient)
+    this.credits = new BaseService('tax_credits', getClient)
+  }
+
+  /** Credito scritto a mano (`null` = torna al calcolo); quanto già scalato non cambia. */
+  async saveCreditAmount(year: number, tax: RowOf<'tax_credits'>['tax'], manualAmount: number | null): Promise<void> {
+    unwrap(await this.getClient().from('tax_credits').upsert({ year, tax, manual_amount: manualAmount }, { onConflict: 'year,tax' }))
+  }
+
+  /** Modifica di una rata non versata: rata e scadenza F24 si salvano insieme. */
+  async editInstallmentRate(rows: readonly { id: number; principal: number; interest: number; interestManual: boolean }[]): Promise<void> {
+    const { error } = await this.getClient().rpc('edit_installment_rate', {
+      p_rows: rows.map((r) => ({ id: r.id, principal: r.principal, interest: r.interest, interest_manual: r.interestManual })),
+    })
+    if (error) throw toRuleError(error)
+  }
+
+  /** Scala il credito (o annulla, con importi a zero): una sola transazione per credito e scadenze F24. */
+  async applyCredit(input: ApplyCreditInput): Promise<void> {
+    const { error } = await this.getClient().rpc('apply_tax_credit', {
+      p_year: input.year,
+      p_tax: input.tax,
+      p_first: input.first,
+      p_second: input.second,
+      p_deadlines: input.deadlines.map((d) => ({ due_date: d.dueDate, amount: d.amount })),
+    })
+    if (error) throw toRuleError(error)
   }
 
   /** Parametri fiscali di un anno, o `null` se non sono ancora stati inseriti. */
@@ -79,108 +118,55 @@ export class TaxService {
   }
 
   /**
-   * Crea una rateizzazione con le sue righe di capitale e le rate calcolate. Se qualcosa non si salva,
-   * si toglie tutto ciò che era già stato scritto, così non resta un'entità a metà.
+   * Crea (`planId` null) o ricalcola una rateizzazione, tutto o niente: rate, scadenze F24 e righe di capitale.
+   * Le rate già versate le decide il database e non cambiano; l'importo intero rateizzato esce dal calendario.
    */
-  async createPlanFromSchedule(
-    description: string,
-    lines: readonly PlanLineValues[],
-    rows: readonly PlanRowValues[],
-  ): Promise<RowOf<'installment_plans'>> {
-    const first = lines[0]
-    if (!first) throw new AppError('invalid', null, undefined, 'Inserisci almeno una riga da rateizzare.')
-    const created = await this.installmentPlans.create({
-      description,
-      total_amount: sumCents(rows),
-      tax_type: first.taxType,
-      reference_year: first.referenceYear,
+  async saveInstallmentPlan(input: SavePlanInput): Promise<number> {
+    const { data, error } = await this.getClient().rpc('save_installment_plan', {
+      p_plan_id: input.planId as number,
+      p_description: input.description,
+      p_lines: input.lines.map((l) => ({ tax_type: l.taxType, reference_year: l.referenceYear, quota: l.quota, last_number: l.lastNumber, total_amount: l.total ?? null })),
+      p_rows: input.rows.map((r) => ({ number: r.number, due_date: r.dueDate, tax_type: r.taxType, reference_year: r.referenceYear, principal: r.principal, interest: r.interest, interest_manual: r.interestManual ?? false })),
     })
-    const writtenRows: number[] = []
-    const writtenLines: number[] = []
-    try {
-      for (const line of lines) {
-        const l = await this.installmentLines.create({
-          plan_id: created.id,
-          tax_type: line.taxType,
-          reference_year: line.referenceYear,
-          quota: line.quota,
-          last_number: line.lastNumber,
-        })
-        writtenLines.push(l.id)
-      }
-      for (const row of rows) {
-        const r = await this.installments.create(this.rowInsert(created.id, row))
-        writtenRows.push(r.id)
-      }
-    } catch (error) {
-      for (const id of writtenRows) await this.installments.remove(id)
-      for (const id of writtenLines) await this.installmentLines.remove(id)
-      await this.installmentPlans.remove(created.id)
-      throw error
-    }
-    return created
+    if (error) throw toRuleError(error)
+    return data
   }
 
-  private rowInsert(planId: number, row: PlanRowValues): InsertOf<'installments'> {
-    return {
-      plan_id: planId,
-      number: row.number,
-      due_date: row.dueDate,
-      tax_type: row.taxType,
-      reference_year: row.referenceYear,
-      principal: row.principal,
-      interest: row.interest,
-      amount: Math.round((row.principal + row.interest) * 100) / 100,
-    }
+  /** Annulla una rateizzazione senza rate versate: tornano gli importi interi. */
+  async cancelInstallmentPlan(planId: number): Promise<void> {
+    const { error } = await this.getClient().rpc('cancel_installment_plan', { p_plan_id: planId })
+    if (error) throw toRuleError(error)
   }
 
-  /**
-   * Ricalcola una rateizzazione esistente: le rate già versate (`frozenIds`) non si toccano; le altre si aggiornano,
-   * si creano o si tolgono (con le loro scadenze F24 non versate). Così chiudere una riga da una rata in poi
-   * toglie capitale, interessi e scadenze di quella riga dalle rate successive.
-   */
-  async rebuildPlan(
-    planId: number,
-    lines: readonly PlanLineValues[],
-    rows: readonly PlanRowValues[],
-    frozenIds: ReadonlySet<number>,
-  ): Promise<void> {
-    const existing = await this.listInstallments(planId)
-    const frozen = existing.filter((r) => frozenIds.has(r.id))
-    const frozenKeys = new Set(frozen.map((r) => rowKey({ number: r.number, taxType: r.tax_type, referenceYear: r.reference_year })))
-    const target = rows.filter((r) => !frozenKeys.has(rowKey(r)))
-    const total = Math.round((sumCents(target) + frozen.reduce((s, r) => s + Number(r.principal), 0)) * 100) / 100
-    await this.installmentPlans.update(planId, { total_amount: total })
+  /** "Pago": movimenti dell'F24 e collegamento alle scadenze, tutto o niente. Restituisce i movimenti creati. */
+  async payF24(input: PayF24Input): Promise<number> {
+    const { data, error } = await this.getClient().rpc('pay_f24', {
+      p_deadline_ids: [...input.deadlineIds],
+      p_date: input.date,
+      p_account_id: input.accountId,
+      p_comment: input.comment,
+      p_movements: input.movements.map((m) => ({ deadline_id: m.deadlineId, budget_item_id: m.budgetItemId, category_id: m.categoryId, amount: m.amount })),
+    })
+    if (error) throw toRuleError(error)
+    return data
+  }
 
-    for (const old of await this.installmentLines.list({ where: { plan_id: planId } })) await this.installmentLines.remove(old.id)
-    for (const line of lines) {
-      await this.installmentLines.create({
-        plan_id: planId,
-        tax_type: line.taxType,
-        reference_year: line.referenceYear,
-        quota: line.quota,
-        last_number: line.lastNumber,
-      })
-    }
+  /** Tutti i dati del calcolo fiscale in una sola lettura coerente. */
+  async getSnapshot(): Promise<TaxSnapshot> {
+    const { data, error } = await this.getClient().rpc('tax_snapshot')
+    if (error) throw toAppError(error)
+    return data as unknown as TaxSnapshot
+  }
 
-    const loose = existing.filter((r) => !frozenIds.has(r.id))
-    const byKey = new Map(loose.map((r) => [rowKey({ number: r.number, taxType: r.tax_type, referenceYear: r.reference_year }), r]))
-    for (const row of target) {
-      const found = byKey.get(rowKey(row))
-      if (found) {
-        byKey.delete(rowKey(row))
-        const next = this.rowInsert(planId, row)
-        await this.installments.update(found.id, { due_date: next.due_date, principal: next.principal, interest: next.interest, amount: next.amount })
-      } else {
-        await this.installments.create(this.rowInsert(planId, row))
-      }
-    }
-    for (const gone of byKey.values()) {
-      for (const deadline of await this.f24Deadlines.list({ where: { installment_id: gone.id } })) {
-        if (deadline.transaction_id === null) await this.f24Deadlines.remove(deadline.id)
-      }
-      await this.installments.remove(gone.id)
-    }
+  /** Scrive scadenze F24 e righe di budget delle imposte, tutto o niente; rifiuta (codice 40001) se i dati sono cambiati dalla lettura. */
+  async syncTaxes(version: string, plan: TaxSyncPlan): Promise<void> {
+    const { error } = await this.getClient().rpc('sync_taxes', {
+      p_version: version,
+      p_changes: plan.changes as unknown as Json,
+      p_years: plan.years,
+      p_entries: plan.entries as unknown as Json,
+    })
+    if (error) throw toRuleError(error)
   }
 
   /** Rate di una rateizzazione, in ordine di numero. */
@@ -207,58 +193,6 @@ export class TaxService {
       }
       throw error
     }
-  }
-
-  /**
-   * Allinea il calendario salvato al calcolo: crea le scadenze mancanti e aggiorna l'importo di quelle non
-   * ancora collegate a un movimento e non modificate a mano. Le scadenze collegate a un versamento non si toccano e nulla si cancella.
-   * `year` è l'anno solare delle scadenze.
-   */
-  async syncDeadlines(year: number, planned: readonly PlannedDeadline[]): Promise<SyncResult> {
-    const existing = await this.listDeadlinesDueInYear(year)
-    const result: SyncResult = { created: 0, updated: 0, kept: 0 }
-    for (const item of planned) {
-      const found =
-        item.installmentId !== undefined
-          ? existing.find((d) => d.installment_id === item.installmentId)
-          : existing.find((d) => d.installment_id === null && d.reference_year === item.referenceYear && d.tax_type === item.taxType && d.due_date === item.dueDate)
-      if (!found) {
-        await this.f24Deadlines.create({
-          reference_year: item.referenceYear,
-          tax_type: item.taxType,
-          due_date: item.dueDate,
-          amount: item.amount,
-          installment_id: item.installmentId ?? null,
-        })
-        result.created += 1
-      } else if (found.transaction_id === null && !found.is_amount_manual && Number(found.amount) !== item.amount) {
-        await this.f24Deadlines.update(found.id, { amount: item.amount })
-        result.updated += 1
-      } else {
-        result.kept += 1
-      }
-    }
-    return result
-  }
-
-  /** Applica più tratti di mesi (i mesi chiusi sono già esclusi dal chiamante): una sostituzione per tratto. */
-  async applyTaxEntries(segments: readonly { range: MonthRange; entries: readonly BudgetEntryDraft[] }[]): Promise<ReplaceResult> {
-    const total: ReplaceResult = { deletedCount: 0, insertedCount: 0 }
-    for (const segment of segments) {
-      const result = await this.replaceTaxEntries(segment.range, segment.entries)
-      total.deletedCount += result.deletedCount
-      total.insertedCount += result.insertedCount
-    }
-    return total
-  }
-
-  /**
-   * Sostituisce le righe `tax` del budget nell'intervallo di mesi (le altre origini non si toccano).
-   * Gli importi vengono dal modulo fiscale di `shared/` (calendario F24).
-   */
-  async replaceTaxEntries(range: MonthRange, entries: readonly BudgetEntryDraft[]): Promise<ReplaceResult> {
-    const [row] = unwrap(await this.getClient().rpc('replace_tax_entries', toReplaceArgs(range, entries)))
-    return toReplaceResult(row)
   }
 }
 

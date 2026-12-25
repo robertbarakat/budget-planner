@@ -25,7 +25,7 @@ select throws_ok($$insert into public.f24_deadlines (reference_year, tax_type, d
 select throws_ok($$insert into public.f24_deadlines (reference_year, tax_type, due_date, amount)
   values (2031, 'iva', '2031-07-31', 100)$$, '22P02', null, 'tributo non previsto rifiutato');
 select throws_ok($$insert into public.f24_deadlines (reference_year, tax_type, due_date, amount)
-  values (2031, 'inps', '2031-07-31', 0)$$, '23514', null, 'importo 0 rifiutato');
+  values (2031, 'inps', '2031-07-31', -1)$$, '23514', null, 'importo negativo rifiutato');
 select throws_ok($$insert into public.f24_deadlines (reference_year, tax_type, due_date, amount, transaction_id)
   values (2031, 'inps', '2031-07-31', 100, -1)$$, '23503', null, 'movimento inesistente rifiutato');
 select throws_ok($$insert into public.f24_deadlines (reference_year, tax_type, due_date, amount, installment_id)

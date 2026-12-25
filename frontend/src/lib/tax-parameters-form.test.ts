@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultAdvanceDates, draftFromTaxParameters, emptyTaxParametersDraft, parsePercent, validateTaxParameters } from './tax-parameters-form.ts'
+import { defaultAdvanceDates, draftFromTaxParameters, emptyTaxParametersDraft, parsePercent, validateTaxParameters, proposeTaxParameters } from './tax-parameters-form.ts'
 
 const draft = { ...emptyTaxParametersDraft, profitabilityCoefficient: '10,5', inpsRate: '20', substituteTaxRate: '5', activityStartYear: '2020', firstAdvanceDueDate: '2026-06-30', secondAdvanceDueDate: '2026-11-30' }
 
@@ -17,7 +17,7 @@ describe('validateTaxParameters', () => {
   it('restituisce i valori da salvare', () => {
     expect(validateTaxParameters(draft, 2026)).toEqual({
       values: { profitability_coefficient: 10.5, inps_rate: 20, substitute_tax_rate: 5, is_startup: false, has_other_pension_coverage: false, activity_start_year: 2020,
-      first_advance_due_date: '2026-06-30', second_advance_due_date: '2026-11-30', first_advance_method: 'historic', second_advance_method: 'forecast', first_advance_percent: 50, second_advance_percent: 50 },
+      first_advance_due_date: '2026-06-30', second_advance_due_date: '2026-11-30', first_advance_method: 'historic', second_advance_method: 'forecast', substitute_tax_first_advance_percent: 50, substitute_tax_second_advance_percent: 50, inps_first_advance_percent: 50, inps_second_advance_percent: 50 },
     })
   })
   it('rifiuta percentuali fuori da 0–100', () => {
@@ -35,7 +35,7 @@ describe('validateTaxParameters', () => {
 
 describe('draftFromTaxParameters', () => {
   it('mostra le percentuali con la virgola', () => {
-    const result = draftFromTaxParameters({ profitability_coefficient: 67, inps_rate: 26.07, substitute_tax_rate: 15, is_startup: true, has_other_pension_coverage: false, activity_start_year: 2025, first_advance_due_date: '2025-06-30', second_advance_due_date: null, first_advance_method: 'historic', second_advance_method: 'forecast', first_advance_percent: 50, second_advance_percent: 50 })
+    const result = draftFromTaxParameters({ profitability_coefficient: 67, inps_rate: 26.07, substitute_tax_rate: 15, is_startup: true, has_other_pension_coverage: false, activity_start_year: 2025, first_advance_due_date: '2025-06-30', second_advance_due_date: null, first_advance_method: 'historic', second_advance_method: 'forecast', substitute_tax_first_advance_percent: 50, substitute_tax_second_advance_percent: 50, inps_first_advance_percent: 50, inps_second_advance_percent: 50 })
     expect(result).toMatchObject({ profitabilityCoefficient: '67', inpsRate: '26,07', isStartup: true, activityStartYear: '2025' })
   })
 })
@@ -51,5 +51,24 @@ describe('date degli acconti', () => {
     expect('errors' in wrong && wrong.errors.secondAdvanceDueDate).toMatch(/dopo il primo/)
     const other = validateTaxParameters({ ...draft, firstAdvanceDueDate: '2025-06-30' }, 2026)
     expect('errors' in other && other.errors.firstAdvanceDueDate).toMatch(/2026/)
+  })
+})
+
+describe('proposeTaxParameters', () => {
+  const row = (year: number) => ({
+    year, profitability_coefficient: 67, inps_rate: 26.07, substitute_tax_rate: 15, is_startup: false, has_other_pension_coverage: false, activity_start_year: 2025,
+    first_advance_due_date: `${year}-06-30`, second_advance_due_date: `${year}-11-30`, first_advance_method: 'historic' as const, second_advance_method: 'forecast' as const,
+    substitute_tax_first_advance_percent: 50, substitute_tax_second_advance_percent: 50, inps_first_advance_percent: 40, inps_second_advance_percent: 40,
+  })
+
+  it('propone tutti i valori dell\'anno precedente più vicino, con le date nell\'anno nuovo', () => {
+    expect(proposeTaxParameters(2027, [row(2025), row(2026), row(2028)])).toMatchObject({
+      fromYear: 2026,
+      draft: { inpsRate: '26,07', firstAdvanceDueDate: '2027-06-30', secondAdvanceDueDate: '2027-11-30', inpsFirstAdvancePercent: '40', substituteTaxFirstAdvancePercent: '50', activityStartYear: '2025' },
+    })
+  })
+
+  it('senza anni precedenti non propone nulla', () => {
+    expect(proposeTaxParameters(2025, [row(2025)])).toBeNull()
   })
 })

@@ -1,9 +1,11 @@
 import TaxNav from '../components/TaxNav.tsx'
 import { useMemo, useState } from 'react'
-import { useAllInstallments, useF24Deadlines, useInstallmentLines, useInstallmentPlans, useUpdateInstallmentPlan } from '../api/tax.queries.ts'
+import { useAllInstallments, useCancelInstallmentPlan, useF24Deadlines, useInstallmentLines, useInstallmentPlans, useUpdateInstallmentPlan } from '../api/tax.queries.ts'
 import Amount from '../components/Amount.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import { formatDate } from '../lib/dates.ts'
+import ConfirmDialog from '../components/ConfirmDialog.tsx'
+import SplitPlanDialog from '../components/SplitPlanDialog.tsx'
 import InstallmentPlanFormDialog from '../components/InstallmentPlanFormDialog.tsx'
 import { useSnackbar } from '../components/Snackbar.tsx'
 import { taxTypeLabels } from '../lib/f24-plan.ts'
@@ -19,6 +21,8 @@ export default function InstallmentsPage() {
   const deadlines = useF24Deadlines()
   const planLines = useInstallmentLines()
   const update = useUpdateInstallmentPlan()
+  const cancel = useCancelInstallmentPlan()
+  const [cancelling, setCancelling] = useState<{ id: number; description: string } | null>(null)
   const { showSuccess } = useSnackbar()
   const [showArchived, setShowArchived] = useState(false)
 
@@ -75,7 +79,7 @@ export default function InstallmentsPage() {
                           {taxTypeLabels[l.tax_type]} {l.reference_year}
                           {l.last_number !== null && <span className="installments__interest"> · fino alla rata {l.last_number}</span>}
                         </span>
-                        <Amount value={Number(l.quota)} colored={false} />
+                        <Amount value={Number(l.total_amount ?? l.quota)} colored={false} />
                       </li>
                     ))}
                   </ul>
@@ -111,7 +115,14 @@ export default function InstallmentsPage() {
                   ))}
                 </div>
                 <div className="installments__actions">
-                {lines.length > 0 && (
+                {lines.length > 0 && (lines.every((l) => l.total_amount) ? (
+                  <SplitPlanDialog
+                    description={plan.description}
+                    lines={lines.map((l) => ({ taxType: l.tax_type, referenceYear: l.reference_year, total: Number(l.total_amount) }))}
+                    firstDueDate={rows[0]?.due_date ?? ''}
+                    edit={{ planId: plan.id, installments: rows, paidIds }}
+                  />
+                ) : (
                   <InstallmentPlanFormDialog
                     edit={{
                       planId: plan.id,
@@ -121,6 +132,11 @@ export default function InstallmentsPage() {
                       frozenIds: new Set(rows.filter((r) => paidIds.has(r.id)).map((r) => r.id)),
                     }}
                   />
+                ))}
+                {!rows.some((r) => paidIds.has(r.id)) && (
+                  <Button variant="link-quiet" aria-label={`Annulla ${plan.description}`} onClick={() => setCancelling({ id: plan.id, description: plan.description })}>
+                    Annulla rateizzazione
+                  </Button>
                 )}
                 <Button
                   variant="link-quiet"
@@ -138,6 +154,18 @@ export default function InstallmentsPage() {
           })}
         </ul>
       )}
+      <ConfirmDialog
+        open={cancelling !== null}
+        onOpenChange={(next) => !next && setCancelling(null)}
+        title="Annullare la rateizzazione?"
+        description={`${cancelling?.description ?? ''}: le rate si cancellano e nel calendario torna l'importo intero.`}
+        confirmLabel="Annulla rateizzazione"
+        onConfirm={async () => {
+          if (!cancelling) return
+          await cancel.mutateAsync(cancelling.id)
+          showSuccess('Rateizzazione annullata: torna l\'importo intero.')
+        }}
+      />
     </main>
   )
 }

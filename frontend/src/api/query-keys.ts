@@ -29,6 +29,7 @@ export const queryKeys = {
   revenue: {
     all: ['revenue'] as const,
     forecasts: ['revenue', 'forecasts'] as const,
+    clients: ['revenue', 'clients'] as const,
   },
   export: { all: ['export'] as const },
   tax: {
@@ -38,5 +39,6 @@ export const queryKeys = {
     installments: ['tax', 'installments'] as const,
     installmentLines: ['tax', 'installment_lines'] as const,
     f24Deadlines: ['tax', 'f24_deadlines'] as const,
+    credits: ['tax', 'tax_credits'] as const,
   },
 } as const

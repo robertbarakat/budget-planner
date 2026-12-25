@@ -9,14 +9,23 @@ import './LoginPage.css'
 import Form from '../components/Form.tsx'
 
 export default function LoginPage() {
-  const { status, signIn } = useSession()
+  const { status } = useSession()
+  if (status === 'signedIn') return <Navigate to={paths.home} replace />
+  return (
+    <main className="login">
+      <LoginForm />
+    </main>
+  )
+}
+
+/** Email e password: nella pagina di accesso e nella finestra di sessione scaduta. */
+export function LoginForm({ heading = true }: { heading?: boolean }) {
+  const { signIn } = useSession()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({})
-
-  if (status === 'signedIn') return <Navigate to={paths.home} replace />
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -37,10 +46,13 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="login">
-      <Form className="login__card" onSubmit={onSubmit}>
-        <h1 className="login__title">Accedi</h1>
-        <p className="login__intro">Budget e cassa</p>
+      <Form className={heading ? 'login__card' : 'login__fields'} onSubmit={onSubmit}>
+        {heading && (
+          <>
+            <h1 className="login__title">Accedi</h1>
+            <p className="login__intro">Budget e cassa</p>
+          </>
+        )}
         <Field label="Email" required error={fieldErrors.email}>
           {(p) => (
             <input
@@ -76,6 +88,5 @@ export default function LoginPage() {
           Accedi
         </Button>
       </Form>
-    </main>
   )
 }

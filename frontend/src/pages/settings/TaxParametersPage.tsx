@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useSaveTaxParameters, useTaxParameters, useTaxParametersList } from '../../api/tax.queries.ts'
 import Button from '../../components/Button.tsx'
 import TaxNav from '../../components/TaxNav.tsx'
@@ -8,6 +9,7 @@ import YearSelector from '../../components/YearSelector.tsx'
 import {
   defaultAdvanceDates,
   draftFromTaxParameters,
+  proposeTaxParameters,
   emptyTaxParametersDraft,
   type AdvanceMethod,
   validateTaxParameters,
@@ -21,10 +23,12 @@ import { loadStatus } from '../../lib/query-status.ts'
 import LoadState from '../../components/LoadState.tsx'
 
 export default function TaxParametersPage() {
-  const [year, setYear] = useState(() => new Date().getFullYear())
+  const [search] = useSearchParams()
+  const [year, setYear] = useState(() => Number(search.get('year')) || new Date().getFullYear())
   const parameters = useTaxParameters(year)
   const saved = useTaxParametersList()
   const status = loadStatus(parameters, saved)
+  const proposal = parameters.data ? null : proposeTaxParameters(year, saved.data ?? [])
 
   return (
     <main className="settings">
@@ -40,15 +44,16 @@ export default function TaxParametersPage() {
         <TaxParametersForm
           key={`${year}-${parameters.data?.id ?? 'new'}`}
           year={year}
-          initial={parameters.data ? draftFromTaxParameters(parameters.data) : { ...emptyTaxParametersDraft, ...defaultAdvanceDates(year, saved.data ?? []) }}
+          initial={parameters.data ? draftFromTaxParameters(parameters.data) : (proposal?.draft ?? { ...emptyTaxParametersDraft, ...defaultAdvanceDates(year, saved.data ?? []) })}
           exists={parameters.data != null}
+          proposedFrom={proposal?.fromYear ?? null}
         />
       )}
     </main>
   )
 }
 
-function TaxParametersForm({ year, initial, exists }: { year: number; initial: TaxParametersDraft; exists: boolean }) {
+function TaxParametersForm({ year, initial, exists, proposedFrom }: { year: number; initial: TaxParametersDraft; exists: boolean; proposedFrom: number | null }) {
   const [draft, setDraft] = useState(initial)
   const [errors, setErrors] = useState<TaxParametersErrors>({})
   const save = useSaveTaxParameters()
@@ -69,7 +74,13 @@ function TaxParametersForm({ year, initial, exists }: { year: number; initial: T
 
   return (
     <Form className="tax-parameters" onSubmit={submit}>
-      {!exists && <p className="settings__status">Nessun parametro per il {year}: compila i campi e salva.</p>}
+      {!exists && (
+        <p className="settings__status">
+          {proposedFrom === null
+            ? `Nessun parametro per il ${year}: compila i campi e salva.`
+            : `Valori proposti dal ${proposedFrom}, con le date del ${year}: controllali, cambia ciò che serve e salva. Finché non salvi non vale nulla.`}
+        </p>
+      )}
       <Field label="Coefficiente di redditività (%)" error={errors.profitabilityCoefficient} required>
         {(control) => (
           <input {...control} inputMode="decimal" value={draft.profitabilityCoefficient} onChange={(e) => set('profitabilityCoefficient', e.target.value)} />
@@ -108,11 +119,17 @@ function TaxParametersForm({ year, initial, exists }: { year: number; initial: T
           </select>
         )}
       </Field>
-      <Field label="Percentuale del primo acconto (%)" error={errors.firstAdvancePercent} help="Quota del dovuto: 50 e 50 di norma, 40 e 40 se lo decidi tu.">
-        {(control) => <input {...control} inputMode="decimal" value={draft.firstAdvancePercent} onChange={(e) => set('firstAdvancePercent', e.target.value)} />}
+      <Field label="Primo acconto imposta (%)" error={errors.substituteTaxFirstAdvancePercent} help="Quota del dovuto: la decidi tu.">
+        {(control) => <input {...control} inputMode="decimal" value={draft.substituteTaxFirstAdvancePercent} onChange={(e) => set('substituteTaxFirstAdvancePercent', e.target.value)} />}
       </Field>
-      <Field label="Percentuale del secondo acconto (%)" error={errors.secondAdvancePercent}>
-        {(control) => <input {...control} inputMode="decimal" value={draft.secondAdvancePercent} onChange={(e) => set('secondAdvancePercent', e.target.value)} />}
+      <Field label="Secondo acconto imposta (%)" error={errors.substituteTaxSecondAdvancePercent}>
+        {(control) => <input {...control} inputMode="decimal" value={draft.substituteTaxSecondAdvancePercent} onChange={(e) => set('substituteTaxSecondAdvancePercent', e.target.value)} />}
+      </Field>
+      <Field label="Primo acconto INPS (%)" error={errors.inpsFirstAdvancePercent}>
+        {(control) => <input {...control} inputMode="decimal" value={draft.inpsFirstAdvancePercent} onChange={(e) => set('inpsFirstAdvancePercent', e.target.value)} />}
+      </Field>
+      <Field label="Secondo acconto INPS (%)" error={errors.inpsSecondAdvancePercent}>
+        {(control) => <input {...control} inputMode="decimal" value={draft.inpsSecondAdvancePercent} onChange={(e) => set('inpsSecondAdvancePercent', e.target.value)} />}
       </Field>
       <label className="tax-parameters__check">
         <input type="checkbox" checked={draft.isStartup} onChange={(e) => set('isStartup', e.target.checked)} />
@@ -123,7 +140,7 @@ function TaxParametersForm({ year, initial, exists }: { year: number; initial: T
         Altra copertura previdenziale
       </label>
       <Button type="submit" loading={save.isPending}>
-        Salva
+        {proposedFrom === null ? 'Salva' : `Conferma e salva il ${year}`}
       </Button>
     </Form>
   )

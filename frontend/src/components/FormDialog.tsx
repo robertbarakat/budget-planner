@@ -14,7 +14,7 @@ export default function FormDialog({
 }: {
   open?: boolean
   onOpenChange?: (open: boolean) => void
-  trigger: ReactNode
+  trigger?: ReactNode
   title: ReactNode
   description?: ReactNode
   className?: string
@@ -22,7 +22,7 @@ export default function FormDialog({
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
+      {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
       <Dialog.Portal>
         <Dialog.Overlay className="move-dialog__overlay" />
         <Dialog.Content className={['move-dialog', className].filter(Boolean).join(' ')}>

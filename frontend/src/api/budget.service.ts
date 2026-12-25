@@ -1,5 +1,13 @@
 import { BaseService, type RowOf } from './base-service.ts'
 import { getSupabase, type TypedSupabaseClient } from './supabase.ts'
+import { toRuleError } from './api-error.ts'
+
+/** Previsione di incasso aperta da spostare chiudendo un mese. */
+export interface ForecastMove {
+  id: number
+  year: number
+  month: number
+}
 
 export interface BudgetEntryFilters {
   year?: number
@@ -12,8 +20,10 @@ export interface BudgetEntryFilters {
 export class BudgetService {
   readonly entries: BaseService<'budget_entries'>
   readonly closedMonths: BaseService<'closed_months'>
+  private readonly getClient: () => TypedSupabaseClient
 
   constructor(getClient: () => TypedSupabaseClient = getSupabase) {
+    this.getClient = getClient
     this.entries = new BaseService('budget_entries', getClient)
     this.closedMonths = new BaseService('closed_months', getClient)
   }
@@ -60,6 +70,12 @@ export class BudgetService {
   async closeMonth(year: number, month: number) {
     const [existing] = await this.closedMonths.list({ where: { year, month } })
     return existing ?? (await this.closedMonths.create({ year, month }))
+  }
+
+  /** Chiude il mese e sposta le previsioni di incasso indicate, in un'unica transazione (prima chiude, poi sposta). */
+  async closeMonthAndMove(year: number, month: number, moves: readonly ForecastMove[]): Promise<void> {
+    const { error } = await this.getClient().rpc('close_month_and_move', { p_year: year, p_month: month, p_moves: moves.map((m) => ({ ...m })) })
+    if (error) throw toRuleError(error)
   }
 
   /** Riapre un mese chiuso. Se non era chiuso non fa nulla. */

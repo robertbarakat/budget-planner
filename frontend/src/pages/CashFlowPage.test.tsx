@@ -8,6 +8,7 @@ import { accountsService } from '../api/accounts.service.ts'
 import { budgetService } from '../api/budget.service.ts'
 import { classificationService } from '../api/classification.service.ts'
 import { exportService } from '../api/export.service.ts'
+import { revenueService } from '../api/revenue.service.ts'
 import { transactionsService } from '../api/transactions.service.ts'
 import { SnackbarProvider } from '../components/Snackbar.tsx'
 import CashFlowPage from './CashFlowPage.tsx'
@@ -39,6 +40,7 @@ beforeEach(() => {
   ])
   // Letture e invio dell'export (parte da solo dopo la chiusura di un mese).
   vi.spyOn(classificationService.categories, 'list').mockResolvedValue([])
+  vi.spyOn(revenueService.forecasts, 'list').mockResolvedValue([])
   vi.spyOn(accountsService.accounts, 'list').mockResolvedValue([])
   vi.spyOn(exportService, 'exportYear').mockResolvedValue({ name: 'Budget Planner 2026', url: 'https://docs.google.com/x' })
 })
@@ -189,5 +191,25 @@ describe('CashFlowPage: stato dei mesi', () => {
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Riapri' }))
     expect(reopen).toHaveBeenCalledExactlyOnceWith(2026, 1)
     expect(within(await rowOf('gennaio')).getByText('Aperto')).toBeInTheDocument()
+  })
+})
+
+describe('CashFlowPage: chiusura con incassi ancora aperti', () => {
+  it('propone il mese aperto successivo e chiude e sposta in una sola operazione', async () => {
+    const forecast = { id: 7, budget_item_id: 1, work_year: 2026, work_month: 1, collection_year: 2026, collection_month: 2, days: 10, daily_rate: 300, transaction_id: null }
+    vi.spyOn(revenueService.forecasts, 'list').mockResolvedValue([forecast as never])
+    const move = vi.spyOn(budgetService, 'closeMonthAndMove').mockResolvedValue()
+    const close = vi.spyOn(budgetService, 'closeMonth')
+    setup()
+
+    await userEvent.click(within(await rowOf('febbraio')).getByRole('button', { name: 'Chiudi febbraio 2026' }))
+    const dialog = await screen.findByRole('alertdialog')
+    const select = await within(dialog).findByLabelText(/Fatture · 3\.000,00/)
+    expect(select).toHaveDisplayValue('Incasso a marzo 2026')
+    await userEvent.selectOptions(select, 'Incasso a aprile 2026')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Chiudi' }))
+
+    expect(move).toHaveBeenCalledWith(2026, 2, [{ id: 7, year: 2026, month: 4 }])
+    expect(close).not.toHaveBeenCalled()
   })
 })

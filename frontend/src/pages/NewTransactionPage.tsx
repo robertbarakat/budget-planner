@@ -1,4 +1,8 @@
+import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import type { RevenueForecast } from 'budget-planner-shared'
+import { useOpenForecasts } from '../api/revenue.queries.ts'
+import LinkForecastDialog from '../components/clients/LinkForecastDialog.tsx'
 import { useLinkDeadlineToTransaction } from '../api/tax.queries.ts'
 import { useCreateTransaction } from '../api/transactions.queries.ts'
 import { readDeadlineId, readDuePrefill } from '../lib/due-prefill.ts'
@@ -17,6 +21,9 @@ export default function NewTransactionPage() {
   const create = useCreateTransaction()
   const link = useLinkDeadlineToTransaction()
   const { showSuccess } = useSnackbar()
+  // Entrata di un cliente con incassi previsti: dopo il salvataggio si propone di agganciarla.
+  const openForecasts = useOpenForecasts()
+  const [linking, setLinking] = useState<{ id: number; amount: number; forecasts: RevenueForecast[] } | null>(null)
   // Dopo un salvataggio il form riparte vuoto (nuova chiave = nuovo form), pronto per un altro inserimento.
   // Da "Registra pagamento" (scheda Prossime scadenze) il form parte precompilato; tutti i campi restano modificabili.
   const [searchParams] = useSearchParams()
@@ -62,8 +69,23 @@ export default function NewTransactionPage() {
                 // Il movimento c'è già: l'errore (snackbar) dice cosa è andato storto, si può collegare dal calendario F24.
               }
             }
+            if (values.type === 'income') {
+              const open = (openForecasts.data ?? []).filter((f) => f.budget_item_id === values.budgetItemId)
+              if (open.length > 0) {
+                setLinking({ id: created.id, amount: values.amount, forecasts: open })
+                return
+              }
+            }
             navigate(deadlineId !== null ? paths.taxF24 : paths.transactions)
           }}
+        />
+      )}
+      {linking && (
+        <LinkForecastDialog
+          transactionId={linking.id}
+          amount={linking.amount}
+          forecasts={linking.forecasts}
+          onClose={() => navigate(paths.transactions)}
         />
       )}
     </main>

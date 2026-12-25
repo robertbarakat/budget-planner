@@ -1,0 +1,182 @@
+/* Elenco clienti e scheda del cliente. */
+.clients__list:empty,
+.client__list:empty {
+  display: none;
+}
+
+/* L'elenco clienti resta in colonna anche su desktop (le impostazioni ne fanno quattro colonne). */
+.settings__links.clients__list {
+  display: flex;
+  flex-direction: column;
+}
+
+.clients__name,
+.client__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.clients__figure,
+.client__total {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.clients__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--target-min);
+}
+
+.client__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.client__list,
+.client__moves {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  list-style: none;
+}
+
+.client__list {
+  gap: var(--space-4);
+}
+
+.client__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.client__card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.client__card-title {
+  font-weight: var(--font-weight-semibold);
+}
+
+.client__card-amount {
+  margin-left: auto;
+  font-weight: var(--font-weight-semibold);
+}
+
+.client__meta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.client__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.client__years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.client__years button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: var(--target-min);
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.client__years button[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-weight: var(--font-weight-semibold);
+}
+
+.client__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.client__details dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.client__details dd {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* Le quattro azioni di una previsione stanno su una riga anche sul telefono. */
+.client__card .client__actions {
+  gap: var(--space-3);
+}
+
+.client__card .client__actions .button {
+  padding: 0 var(--space-6);
+}
+
+.client__card .client__actions .text-link {
+  justify-content: center;
+  min-width: var(--target-min);
+  padding: 0;
+}
+
+/* Sul telefono Modifica ed Elimina vanno a capo insieme; da desktop tutto su una riga. */
+.client__break {
+  flex-basis: 100%;
+}
+
+/* Sul telefono: nessuno spazio in più sotto, e Modifica ed Elimina staccati, con un'area da toccare più larga. */
+.client__card .client__actions {
+  row-gap: 0;
+  margin-bottom: calc(-1 * var(--space-4));
+}
+
+.client__card .client__break ~ .text-link {
+  padding: 0 var(--space-6);
+}
+
+.client__card .client__break + .text-link {
+  margin-left: calc(-1 * var(--space-6));
+  margin-right: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .client__break {
+    display: none;
+  }
+
+  .client__card .client__actions {
+    margin-bottom: 0;
+  }
+
+  .client__card .client__break ~ .text-link {
+    padding: 0;
+  }
+
+  .client__card .client__break + .text-link {
+    margin: 0;
+  }
+}

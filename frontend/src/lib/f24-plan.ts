@@ -10,13 +10,14 @@ export const taxTypeLabels: Record<F24TaxType, string> = {
   inps_balance: 'INPS, saldo',
 }
 
-export type DeadlineStatus = 'due' | 'paid' | 'overdue'
+export type DeadlineStatus = 'due' | 'paid' | 'overdue' | 'none'
 
-export const statusLabels: Record<DeadlineStatus, string> = { due: 'Da versare', paid: 'Versata', overdue: 'Scaduta' }
+export const statusLabels: Record<DeadlineStatus, string> = { due: 'Da versare', paid: 'Versata', overdue: 'Scaduta', none: 'Niente da versare' }
 
-/** "Versata" solo se è collegato un movimento; altrimenti "scaduta" se la data è passata. */
-export function deadlineStatus(deadline: { due_date: string; transaction_id: number | null }, today: string): DeadlineStatus {
+/** Un importo a zero non si versa. "Versata" solo se è collegato un movimento; altrimenti "scaduta" se la data è passata. */
+export function deadlineStatus(deadline: { due_date: string; transaction_id: number | null; amount: number }, today: string): DeadlineStatus {
   if (deadline.transaction_id !== null) return 'paid'
+  if (Number(deadline.amount) === 0) return 'none'
   return deadline.due_date < today ? 'overdue' : 'due'
 }
 
@@ -30,6 +31,8 @@ export function planDeadlines(
   previous: { summary: TaxSummary } | null,
   /** Rate delle rateizzazioni non archiviate (importi in euro). */
   installments: readonly { id: number; referenceYear: number; taxType: F24TaxType; number: number; dueDate: string; amount: number }[] = [],
+  /** `computed`: gli importi secondo il calcolo, ignorando quelli già decisi (per mostrare "il calcolo dice"). */
+  mode: 'effective' | 'computed' = 'effective',
 ): { deadlines: (F24Deadline & { installmentId?: number })[]; totalCents: number } {
   const cents = (value: number | null) => eurosToCents(value ?? 0)
   // Ciò che è già nelle rate non si ripete come scadenza singola: saldo dell'anno prima e primo acconto.
@@ -42,7 +45,7 @@ export function planDeadlines(
       advances: withAdvances
         ? summary.advances
             .filter((_, index) => !(index === 0 && covered(`${tax}_advance`, referenceYear)))
-            .map((a) => ({ amountCents: cents((tax === 'inps' ? a.inps : a.substituteTax).amount), dueDate: a.dueDate }))
+            .map((a) => ({ amountCents: cents((tax === 'inps' ? a.inps : a.substituteTax)[mode === 'computed' ? 'computed' : 'amount']), dueDate: a.dueDate }))
         : [],
       balance: {
         amountCents: covered(`${tax}_balance`, referenceYear) ? 0 : cents(tax === 'inps' ? summary.inpsBalance : summary.substituteTaxBalance),

@@ -4,7 +4,7 @@ import { buildTaxSummary, confirmedAdvanceAmounts, estimateCollections, priorBal
 const parameters: TaxSummaryParameters = {
   profitabilityCoefficient: 67, inpsRate: 26.07, substituteTaxRate: 15, activityStartYear: 2025,
   firstAdvanceDueDate: '2026-06-30', secondAdvanceDueDate: '2026-11-30', firstAdvanceMethod: 'historic', secondAdvanceMethod: 'forecast',
-  firstAdvancePercent: 50, secondAdvancePercent: 50,
+  substituteTaxFirstAdvancePercent: 50, substituteTaxSecondAdvancePercent: 50, inpsFirstAdvancePercent: 50, inpsSecondAdvancePercent: 50,
 }
 const base = { year: 2026, parameters, incomes: [], estimatedCollections: 100000, priorBalances: { substituteTax: 8377, inps: 14560 }, previous: { substituteTax: 8377, inpsDue: 14560 } }
 
@@ -35,7 +35,7 @@ describe('buildTaxSummary: metodi e percentuali', () => {
     expect(s.advances[0].inps.amount).toBe(7280)
   })
   it('la percentuale la decide l\'utente: 40% del primo acconto', () => {
-    const s = buildTaxSummary({ ...base, parameters: { ...parameters, firstAdvancePercent: 40 } })
+    const s = buildTaxSummary({ ...base, parameters: { ...parameters, substituteTaxFirstAdvancePercent: 40, inpsFirstAdvancePercent: 40 } })
     expect(s.advances[0].inps.amount).toBe(5824)
   })
   it('previsionale anche sul primo acconto: 50% del dovuto stimato', () => {
@@ -71,14 +71,13 @@ describe('priorBalances e confirmedAdvanceAmounts', () => {
     { tax_type: 'inps_advance', due_date: '2026-06-30', principal: 831.98, reference_year: 2026 },
     { tax_type: 'inps_advance', due_date: '2026-07-16', principal: 831.98, reference_year: 2026 },
   ]
-  const d = (o: object) => ({ reference_year: 2026, tax_type: 'inps_advance', due_date: '2026-11-30', amount: 8887, transaction_id: null, installment_id: null, is_amount_manual: false, ...o })
+  const d = (o: object) => ({ reference_year: 2026, tax_type: 'inps_advance', due_date: '2026-11-30', advance_position: 2, amount: 8887, transaction_id: null, installment_id: null, is_amount_manual: false, ...o })
   it('saldo dell\'anno prima pagato nell\'anno = capitale delle rate', () => {
     expect(priorBalances([], inst, 2026).inps).toBe(4160)
   })
   it('primo acconto = capitale delle rate; secondo = scadenza manuale o versata; il calcolo non conta', () => {
-    const dates = { first: '2026-06-30', second: '2026-11-30' }
-    expect(confirmedAdvanceAmounts([d({ is_amount_manual: true })], inst, dates, 2026).inps).toEqual([1663.96, 8887])
-    expect(confirmedAdvanceAmounts([d({})], inst, dates, 2026).inps).toEqual([1663.96, undefined])
+    expect(confirmedAdvanceAmounts([d({ is_amount_manual: true })], inst, 2026).inps).toEqual([1663.96, 8887])
+    expect(confirmedAdvanceAmounts([d({})], inst, 2026).inps).toEqual([1663.96, undefined])
   })
 })
 

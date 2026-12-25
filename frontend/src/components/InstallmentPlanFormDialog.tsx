@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Dialog } from 'radix-ui'
-import { useCreateInstallmentPlanFromSchedule, useRebuildInstallmentPlan } from '../api/tax.queries.ts'
+import { useSaveInstallmentPlan } from '../api/tax.queries.ts'
 import { addMonthsIso } from 'budget-planner-shared'
 import { formatDate } from '../lib/dates.ts'
 import { formatAbsoluteAmount } from '../lib/format-amount.ts'
@@ -55,8 +55,7 @@ function draftFromPlan(plan: EditablePlan): InstallmentPlanDraft {
 export default function InstallmentPlanFormDialog({ edit }: { edit?: EditablePlan }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<InstallmentPlanDraft>(emptyInstallmentPlanDraft)
-  const create = useCreateInstallmentPlanFromSchedule()
-  const rebuild = useRebuildInstallmentPlan()
+  const save = useSaveInstallmentPlan()
   const { showSuccess } = useSnackbar()
 
   const result = useMemo(() => validateInstallmentPlan(draft), [draft])
@@ -85,8 +84,7 @@ export default function InstallmentPlanFormDialog({ edit }: { edit?: EditablePla
     if (!('values' in result)) return
     const v = result.values
     const lines = v.lines.map((l) => ({ taxType: l.taxType, referenceYear: l.referenceYear, quota: l.quota, lastNumber: l.lastNumber }))
-    if (edit) await rebuild.mutateAsync([edit.planId, lines, v.rows, edit.frozenIds])
-    else await create.mutateAsync([v.description, lines, v.rows])
+    await save.mutateAsync({ planId: edit?.planId ?? null, description: v.description, lines, rows: v.rows })
     setOpen(false)
     showSuccess(edit ? 'Rateizzazione aggiornata.' : 'Rateizzazione creata.')
   }
@@ -222,7 +220,7 @@ export default function InstallmentPlanFormDialog({ edit }: { edit?: EditablePla
               </table>
             )}
             <div className="move-dialog__actions">
-              <Button type="submit" loading={create.isPending || rebuild.isPending}>
+              <Button type="submit" loading={save.isPending}>
                 {edit ? 'Salva' : 'Crea'}
               </Button>
               <Dialog.Close asChild>

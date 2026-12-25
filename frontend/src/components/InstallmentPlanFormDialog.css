@@ -111,3 +111,31 @@
   padding: 0 var(--space-3);
   font-size: var(--font-size-sm);
 }
+
+.installment-form__preview--split td input {
+  width: 100%;
+  min-width: calc(var(--target-min) * 2);
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  text-align: right;
+}
+
+.installment-form__preview--split tfoot th,
+.installment-form__preview--split tfoot td {
+  font-weight: var(--font-weight-semibold);
+}
+
+.installment-form__preview--split tbody th[scope='row'] {
+  color: var(--color-text-muted);
+  white-space: normal;
+}
+
+.installment-form__rate > * {
+  background: var(--color-bg);
+}
+
+.installment-form__rate-label {
+  display: block;
+  color: var(--color-text-muted);
+}

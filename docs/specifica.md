@@ -74,18 +74,27 @@ Flag per mese. Mese **chiuso**: le viste mostrano il reale. Mese **aperto** (cor
 
 Schermate di riferimento in `docs/mockups/`. I dati nei mockup sono illustrativi; i colori, i font e le spaziature sono quelli da riprendere.
 
-## 6. Previsione dei ricavi (driver)
+## 6. Previsione dei ricavi (driver), clienti e incassi
 Tutto parametrabile dall'app: nessun cliente o tariffa è scritto nel codice.
 
 ### Modello
-- I **clienti** sono le voci di budget della macro-area professionale (`macro_areas.is_professional`), gestite in Impostazioni > Clienti. Non esiste più un'anagrafica clienti separata, né ritardo d'incasso, né tariffe con validità, né giorni lavorati per mese (tabelle `clients`, `client_rates`, `worked_days` eliminate il 05/12/2026).
-- Ogni **previsione** (`revenue_forecasts`) è: voce, mese di **competenza** (`work_year`/`work_month`), giorni (0 < giorni <= 31), tariffa giornaliera, mese di **incasso** (`collection_year`/`collection_month`) scelto dall'utente.
-- Ricavo della previsione = giorni x tariffa, e finisce nel mese di incasso scelto (anche di un altro anno).
+- Il **cliente** resta la voce di budget di entrata della macro-area professionale (`macro_areas.is_professional`). La **scheda** (`clients`, chiave = la voce) contiene i soli dati anagrafici e l'accordo (tariffa giornaliera abituale, fine contratto): il nome sta solo sulla voce. Rinominando il cliente si rinomina anche la sua categoria con lo stesso nome. Archiviato = voce archiviata.
+- Ogni **previsione** (`revenue_forecasts`) è: voce, mese di **competenza** (`work_year`/`work_month`), giorni (0 < giorni <= 31), tariffa giornaliera, mese di **incasso** (`collection_year`/`collection_month`).
+- Ricavo della previsione = giorni x tariffa, e finisce nel mese di incasso (anche di un altro anno).
+- Una previsione è **incassata** se è agganciata a un movimento (`transaction_id`), altrimenti è **aperta**. Una previsione aperta si può segnare **Inevaso** (`lost_at`: soldi persi). Non ci sono altri stati. Un movimento copre **una sola** previsione (vincolo nel database): due previsioni pagate con un bonifico unico sono due movimenti.
 
-### Calcolo
-- Ogni inserimento, modifica o eliminazione di una previsione ricalcola la riga di budget `revenue_driver` di quella voce e di quel mese di incasso (somma di giorni x tariffa). Se il mese di incasso è chiuso, non si tocca nulla.
-- Alla **chiusura del mese** le previsioni con quel mese di incasso si eliminano; la riga di budget resta e il mese mostra il reale.
-- Quando arriva l'incasso reale, si registra come entrata sulla voce: l'app confronta incasso previsto e reale.
+### Regole
+- Ogni inserimento, modifica o eliminazione di una previsione ricalcola la riga di budget `revenue_driver` di quella voce e di quel mese di incasso. Se il mese di incasso è chiuso, non si tocca nulla.
+- **Incassato**: per ogni previsione scelta crea il suo movimento di entrata (stessa data e conto, importo e commento propri, modificabili), lo aggancia; il mese previsto resta, anche se i soldi arrivano in un altro mese, e la riga di budget non cambia; tutti o nessuno. Nel budget si sommano sulla riga del cliente. In alternativa si aggancia la previsione a un'entrata già registrata (anche dalla proposta che compare dopo «Nuovo movimento», che resta).
+- Una previsione incassata non si modifica né si elimina: prima si toglie l'aggancio. Data e importo del movimento non toccano la previsione; se non è più un'entrata di quel cliente, o viene eliminato, la previsione torna aperta dov'era.
+- **Inevaso**: la previsione resta nella scheda ma non genera budget (quindi esce da cassa prevista e stima delle tasse; i mesi chiusi non cambiano) e non conta come aperta per archiviazione, «da incassare» e chiusura del mese. Si può riaprire.
+- **Modifica**: è l'unico modo per cambiare il mese di incasso di una previsione aperta; non si può scegliere un mese chiuso. Se la previsione stava in un mese chiuso, il suo importo esce dalla riga di quel mese: una previsione sta in un mese solo. Alla chiusura, le previsioni si spostano prima di chiudere.
+- **Chiusura del mese**: le previsioni non si cancellano. Per quelle ancora aperte nel mese si sceglie il nuovo mese (proposto il successivo aperto): prima si spostano, poi si chiude: la previsione spostata non resta nel mese chiuso.
+- Un cliente (o il suo gruppo) con previsioni aperte non si archivia. Una categoria con incassi agganciati non si sposta su un'altra voce.
+- L'incasso reale è un movimento sulla voce: l'app confronta previsto e reale.
+
+### Schermate
+Impostazioni > Clienti: elenco (incassato nell'anno, da incassare, prossimo incasso, «Nuovo cliente») e scheda del cliente (incassi previsti, incassi ricevuti anno per anno, anagrafica e accordo, archivia/ripristina).
 
 ## 7. Modulo fiscale (separato dalle spese)
 Regime forfettario. Parametri **modificabili per anno**, mai fissi nel codice.
@@ -94,7 +103,16 @@ Regime forfettario. Parametri **modificabili per anno**, mai fissi nel codice.
 - **Imposta sostitutiva**: 15% (5% se start-up) su (base imponibile - contributi INPS **effettivamente versati nell'anno**). Principio di cassa.
 - **Acconti e saldo**: percentuali, importi e date sono parametri per anno, ricavati dall'F24 del commercialista e inseriti nell'app. Non vanno fissati nel codice.
   - **Metodi degli acconti** (scelti per ogni acconto nei parametri fiscali): **storico** = percentuale del dovuto dell'anno scorso; **previsionale** = percentuale cumulata del dovuto stimato a fine anno sugli incassi dell'anno, meno quanto è già previsto (es. con 50 + 50 il secondo acconto chiude l'anno, senza eccedenze).
+  - **Percentuali distinte** per INPS e imposta, per primo e secondo acconto (quattro per anno); la migrazione ha copiato i valori esistenti. Il 2° acconto previsionale non va sotto zero.
+  - **Anno nuovo**: i parametri sono proposti da quelli dell'anno prima (date spostate di un anno), modificabili; nulla si salva prima di «Conferma e salva».
+  - **Passaggio d'anno**: saldo e versamenti dell'anno prima entrano subito nel calcolo, da soli. Rate, scadenze versate o scritte a mano vincono sempre.
+  - **Versato in eccesso**: se gli acconti superano il dovuto, il credito è mostrato separato per INPS e imposta. Dopo la chiusura di dicembre si può scalare dagli acconti dello stesso tributo dell'anno dopo (prima il primo, il resto sul secondo) con «Scala dal prossimo acconto», importo modificabile, mai in automatico. Si può scalare anche solo una parte: il resto si toglie in seguito (se dal primo si è già scalato qualcosa, va sul secondo) e la scritta resta finché c'è credito; non tocca F24 versati, scritti a mano o rate; il resto resta disponibile. Per correggere si usa «Modifica importo» sull'F24. Il credito scalato conta nel saldo una volta sola; non è deducibile dall'imposta come versamento. Come compensare lo conferma il commercialista.
+  - **Scritto a mano**: acconti, saldi (dal calendario F24) e importo del credito si possono sempre sostituire; l'app mostra cosa direbbe il calcolo e permette di tornarci. Si può scrivere anche zero: niente da versare, e il ricalcolo non lo tocca.
 - **Rateizzazione**: entità propria (rate con interessi; gli interessi si ricavano per differenza tra importo rateizzato e somma delle rate). Esempio dal foglio 2026: interessi 1.920,27 EUR, da riconciliare.
+- Archiviare una rateizzazione la nasconde solo dalla lista: le rate restano nei calcoli e nel calendario. Dal calendario si cambia una rata non versata: capitale per tributo, interessi calcolati o a mano; quanto scritto a mano resta anche modificando la rateizzazione.
+- **Tasse automatiche**: scadenze F24 e righe `tax` del budget si aggiornano da sole all'apertura e dopo ogni modifica (`frontend/src/lib/tax-sync.ts`). Non cambiano mai F24 versati, importi a mano, rate, mesi chiusi e anni senza parametri. Un residuo di un centesimo è un arrotondamento: niente F24 né budget. Se l'aggiornamento non riesce restano le cifre di prima, con «Riprova». «Pago» resta manuale.
+- **Tasse effettive e previste**: le effettive contano solo l'incassato e fanno gli F24; le previste contano anche le previsioni, fanno il budget e si leggono soltanto. Nel budget un importo versato, a mano o a rate prende il posto della previsione.
+- **Rateizza** (F24 con saldo o primo acconto): si scrive il numero di rate; date, capitale per tributo e interessi li calcola l'app e si possono cambiare, l'ultima rata pareggia il totale. Date proposte: la prima alla data dell'F24, poi il 16 di ogni mese (20 ad agosto). L'importo intero esce dal calendario. Si annulla finché nessuna rata è versata.
 - **Calendario F24**: scadenze con importi, che alimentano la riga "Imposte" del budget previsto.
 - Il primo anno di attività è il 2025 (nessun acconto dovuto per quell'anno).
 - I contributi versati nell'anno sono deducibili anche se pagati a rate (indicazione dell'autore); resta un parametro modificabile. Il commercialista resta la verifica finale di tutte le regole.
@@ -146,7 +164,7 @@ Differenza con la spesa: le imposte non si inseriscono a mano come spese, sono c
 6. Acconti: parametri per anno presi dall'F24 del commercialista (sezione 7).
 7. Contributi pagati a rate: deducibili, parametro modificabile.
 
-8. Driver ricavi: previsioni per voce con mese di competenza e di incasso (sezione 6), al posto di clienti, tariffe e ritardi.
+8. Driver ricavi: previsioni per voce con mese di competenza e di incasso (sezione 6), al posto di clienti, tariffe e ritardi. La scheda cliente (24/12/2026) è solo anagrafica e accordo: il cliente resta la voce.
 9. Analisi IA mensile (sezione 12).
 
 Non ci sono decisioni aperte che blocchino l'avvio.

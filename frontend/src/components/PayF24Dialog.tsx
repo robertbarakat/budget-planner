@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { Dialog } from 'radix-ui'
 import FormDialog from './FormDialog.tsx'
 import { useAccounts } from '../api/accounts.queries.ts'
-import { useLinkDeadlineToTransaction } from '../api/tax.queries.ts'
-import { useCreateTransaction } from '../api/transactions.queries.ts'
+import { usePayF24 } from '../api/tax.queries.ts'
 import { planPayment, type PayableDeadline, type TaxRole } from '../lib/f24-pay.ts'
 import { formatDate, todayIso } from '../lib/dates.ts'
 import Amount from './Amount.tsx'
@@ -26,32 +25,23 @@ export default function PayF24Dialog({ deadlines, installmentById, itemByRole, c
   const [date, setDate] = useState(todayIso())
   const [accountId, setAccountId] = useState('')
   const accounts = useAccounts()
-  const create = useCreateTransaction()
-  const link = useLinkDeadlineToTransaction()
+  const pay = usePayF24()
   const { showSuccess } = useSnackbar()
   const plan = planPayment(deadlines, installmentById, itemByRole, categoryOfItem)
   const total = 'movements' in plan ? plan.movements.reduce((sum, m) => sum + Math.round(m.amount * 100), 0) / 100 : 0
 
   async function confirm() {
     if (!('movements' in plan) || accountId === '') return
-    try {
-      for (const movement of plan.movements) {
-        const created = await create.mutateAsync({
-          type: 'expense',
-          transaction_date: date,
-          amount: movement.amount,
-          account_id: Number(accountId),
-          category_id: movement.categoryId,
-          budget_item_id: movement.budgetItemId,
-          comment: `F24 ${formatDate(dueDate)}`,
-        })
-        if (movement.deadlineId !== null) await link.mutateAsync({ deadlineId: movement.deadlineId, transactionId: created.id })
-      }
-      setOpen(false)
-      showSuccess(`F24 del ${formatDate(dueDate)} registrato: ${plan.movements.length} movimenti.`)
-    } catch {
-      // L'errore arriva dalla snackbar; i movimenti già creati restano e la scadenza si può ricollegare dal calendario.
-    }
+    // Una sola transazione: o tutti i movimenti con il collegamento, o niente. L'errore arriva dalla snackbar.
+    const created = await pay.mutateAsync({
+      deadlineIds: deadlines.map((d) => d.id),
+      date,
+      accountId: Number(accountId),
+      comment: `F24 ${formatDate(dueDate)}`,
+      movements: plan.movements,
+    })
+    setOpen(false)
+    showSuccess(`F24 del ${formatDate(dueDate)} registrato: ${created} movimenti.`)
   }
 
   return (

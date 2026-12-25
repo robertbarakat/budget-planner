@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { accountsService } from '../api/accounts.service.ts'
 import { AppError } from '../api/api-error.ts'
 import { classificationService } from '../api/classification.service.ts'
+import { revenueService } from '../api/revenue.service.ts'
 import { createQueryClient } from '../api/query-client.ts'
 import { transactionsService } from '../api/transactions.service.ts'
 import { SnackbarProvider } from '../components/Snackbar.tsx'
@@ -35,6 +36,7 @@ async function fillValidForm() {
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  vi.spyOn(revenueService.forecasts, 'list').mockResolvedValue([])
   vi.spyOn(accountsService.accounts, 'list').mockResolvedValue([
     row({ id: 1, name: 'Conto A', sort_order: 0, archived: false }),
     row({ id: 2, name: 'Conto B', sort_order: 1, archived: false }),

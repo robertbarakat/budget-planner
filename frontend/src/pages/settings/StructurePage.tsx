@@ -15,6 +15,7 @@ import {
   useUpdateMacroArea,
 } from '../../api/classification.queries.ts'
 import { useActiveRecurrences } from '../../api/recurrences.queries.ts'
+import { useOpenForecasts } from '../../api/revenue.queries.ts'
 import './settings.css'
 import './StructurePage.css'
 import TreeNode from '../../components/TreeNode.tsx'
@@ -103,6 +104,7 @@ export default function StructurePage() {
   const current = KINDS.find((k) => k.kind === kind)!
   const { showSuccess, showError } = useSnackbar()
   const recurrences = useActiveRecurrences()
+  const openForecasts = useOpenForecasts()
   const moveCategory = useMoveCategoryToBudgetItem()
   const [movingCategoryId, setMovingCategoryId] = useState<number | null>(null)
   const [movingItemId, setMovingItemId] = useState<number | null>(null)
@@ -123,6 +125,17 @@ export default function StructurePage() {
       const names = used.map((r) => `«${r.name}»`).join(', ')
       const fix = used.length === 1 ? 'cambia la sua categoria o archiviala' : 'cambia la loro categoria o archiviale'
       showError(`${subject} ${used.length === 1 ? 'dalla ricorrenza' : 'dalle ricorrenze'} ${names}: prima ${fix}.`)
+      return
+    }
+    await archive()
+  }
+
+  // Anche questo lo impedisce il database: un cliente con incassi previsti aperti non si archivia.
+  async function archiveIfCollected(itemIds: number[], archive: () => Promise<unknown>, archived: boolean) {
+    const open = archived ? (openForecasts.data ?? []).filter((f) => itemIds.includes(f.budget_item_id)) : []
+    if (open.length > 0) {
+      const names = [...new Set(open.map((f) => `«${items.find((i) => i.id === f.budget_item_id)?.name}»`))].join(', ')
+      showError(`Ci sono incassi previsti ancora aperti per ${names}: prima incassali o eliminali nella scheda del cliente.`)
       return
     }
     await archive()
@@ -259,7 +272,7 @@ export default function StructurePage() {
                     archiveIfUnused(
                       'Gruppo usato',
                       (r) => areaItems.some((i) => i.id === r.budget_item_id),
-                      () => archiveArea.mutateAsync({ id: area.id, archived }),
+                      () => archiveIfCollected(areaItems.map((i) => i.id), () => archiveArea.mutateAsync({ id: area.id, archived }), archived),
                       archived,
                     )
                   }
@@ -277,7 +290,12 @@ export default function StructurePage() {
                         onOpenChange={toggle(`item-${item.id}`)}
                         onRename={(name) => updateItem.mutateAsync({ id: item.id, values: { name } })}
                         onArchive={(archived) =>
-                          archiveIfUnused('Voce usata', (r) => r.budget_item_id === item.id, () => archiveItem.mutateAsync({ id: item.id, archived }), archived)
+                          archiveIfUnused(
+                            'Voce usata',
+                            (r) => r.budget_item_id === item.id,
+                            () => archiveIfCollected([item.id], () => archiveItem.mutateAsync({ id: item.id, archived }), archived),
+                            archived,
+                          )
                         }
                         onMove={() => setMovingItemId(item.id)}
                       >

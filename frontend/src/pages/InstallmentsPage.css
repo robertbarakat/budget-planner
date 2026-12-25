@@ -217,3 +217,57 @@
 .installments__actions {
   padding-top: var(--space-4);
 }
+
+/* Telefono: cinque colonne non ci stanno. Ogni rata va su due righe: scadenza e stato, importo e interessi. */
+.installments__row {
+  grid-template-columns: var(--target-min) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    'number date amount'
+    'number status interest';
+  justify-items: start;
+  row-gap: var(--space-2);
+  text-align: left;
+}
+
+.installments__row > :nth-child(1) {
+  grid-area: number;
+}
+
+.installments__row > :nth-child(2) {
+  grid-area: date;
+}
+
+.installments__row > :nth-child(3) {
+  grid-area: amount;
+  justify-self: end;
+}
+
+.installments__row > :nth-child(4) {
+  grid-area: interest;
+  justify-self: end;
+  color: var(--color-text-muted);
+}
+
+.installments__row > :nth-child(5) {
+  grid-area: status;
+}
+
+/* Da tablet in su: di nuovo cinque colonne. */
+@media (min-width: 768px) {
+  .installments__row {
+    grid-template-columns: var(--target-min) repeat(3, minmax(0, 1fr)) var(--grid-cell-width);
+    grid-template-areas: none;
+    justify-items: center;
+    row-gap: var(--space-4);
+    text-align: center;
+  }
+
+  .installments__row > :nth-child(n) {
+    grid-area: auto;
+    justify-self: center;
+  }
+
+  .installments__row > :nth-child(4) {
+    color: inherit;
+  }
+}
