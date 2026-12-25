@@ -15,6 +15,9 @@ import CollectDialog from '../../components/clients/CollectDialog.tsx'
 import ForecastDialog from '../../components/clients/ForecastDialog.tsx'
 import ConfirmDialog from '../../components/ConfirmDialog.tsx'
 import LoadState from '../../components/LoadState.tsx'
+import '../../components/SummaryCard.css'
+import '../../components/PeriodShares.css'
+import '../HomePage.css'
 import SectionTitle from '../../components/SectionTitle.tsx'
 import { useSnackbar } from '../../components/Snackbar.tsx'
 import StatusBadge from '../../components/StatusBadge.tsx'
@@ -68,12 +71,14 @@ export default function ClientPage() {
   const [losing, setLosing] = useState<RevenueForecast | null>(null)
   const [unlinking, setUnlinking] = useState<number | null>(null)
   const [archiving, setArchiving] = useState(false)
-  const [pickedYear, setPickedYear] = useState<number | null>(null)
 
   const status = loadStatus(macroAreas, budgetItems, categories, cards, forecasts, transactions, accounts, closedMonths, recurrences)
   const back = (
-    <Link to={paths.settingsClients} className="settings__back">
-      ← Clienti
+    <Link to={paths.settingsClients} className="settings__back client__back">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M20 12H5m7-7-7 7 7 7" />
+      </svg>
+      Clienti
     </Link>
   )
   const item = clientItems(macroAreas.data ?? [], budgetItems.data ?? []).find((c) => c.id === id)
@@ -99,11 +104,16 @@ export default function ClientPage() {
   const linkedIds = new Set(history.flatMap((f) => (f.transaction_id == null ? [] : [f.transaction_id])))
   const current = monthOfDate(todayIso())
   const years = [...new Set(moves.map((t) => monthOfDate(t.transaction_date).year))].sort((a, b) => b - a)
-  const year = pickedYear !== null && years.includes(pickedYear) ? pickedYear : years[0]
   const inYear = (y: number) => moves.filter((t) => monthOfDate(t.transaction_date).year === y)
-  const details: { label: string; value: string }[] = DETAILS.flatMap(([key, label]) => (card?.[key] ? [{ label, value: card[key] }] : []))
-  if (card?.active_until) details.unshift({ label: 'Fine contratto', value: formatDate(card.active_until) })
-  if (card?.usual_daily_rate != null) details.unshift({ label: 'Tariffa abituale', value: `${formatAmount(card.usual_daily_rate)} al giorno` })
+  // Tutti i campi, sempre: quelli vuoti con il trattino.
+  const rate = card?.usual_daily_rate != null ? `${formatAmount(card.usual_daily_rate)} al giorno` : null
+  const until = card?.active_until ? formatDate(card.active_until) : null
+  const details = [
+    { label: 'Tariffa abituale', value: rate },
+    { label: 'Fine contratto', value: until },
+    ...DETAILS.map(([key, label]) => ({ label, value: card?.[key] ?? null })),
+  ]
+  const received = inYear(current.year)
   const today = todayIso()
   const inUse = recurrences.data!.filter((r) => r.budget_item_id === id && (r.end_date === null || r.end_date >= today))
   const blocked = open.length > 0
@@ -119,16 +129,78 @@ export default function ClientPage() {
       <div className="client__head">
         <h1>{item.name}</h1>
         {item.archived && <StatusBadge>Archiviato</StatusBadge>}
+        {!item.archived && (
+          <ForecastDialog
+            {...dialogProps}
+            budgetItemId={id}
+            card={card}
+            history={history}
+            trigger={<Button className="client-new">Aggiungi incasso previsto</Button>}
+          />
+        )}
       </div>
 
-      <section className="client__section" aria-label="Incassi previsti">
-        <SectionTitle>Incassi previsti</SectionTitle>
-        {open.length > 0 && (
-          <p className="client__total">
-            <span>Da incassare</span>
-            <strong className="num">{formatAmount(totalAmount(open))}</strong>
+      <div className="client__boxes">
+        <section className="home-card" aria-labelledby="client-due-title">
+          <SectionTitle id="client-due-title">Da incassare</SectionTitle>
+          <p className="home-card__big num">{formatAmount(totalAmount(open))}</p>
+          <p className="home-card__hint">
+            {open.length === 0 ? 'Nessun incasso previsto.' : `${open.length === 1 ? '1 incasso previsto' : `${open.length} incassi previsti`}`}
           </p>
-        )}
+        </section>
+        <section className="home-card" aria-labelledby="client-next-title">
+          <SectionTitle id="client-next-title">Prossimo incasso</SectionTitle>
+          <p className="home-card__big num">{open[0] ? formatAmount(forecastAmount(open[0])) : '–'}</p>
+          <p className="home-card__hint">
+            {open[0] ? `A ${monthLabel(collectionMonthOf(open[0]))} · lavoro di ${monthLabel(workMonthOf(open[0]))}` : 'Nessun incasso previsto.'}
+          </p>
+        </section>
+        <section className="home-card" aria-labelledby="client-received-title">
+          <SectionTitle id="client-received-title">Incassato nel {current.year}</SectionTitle>
+          <p className="home-card__big num">{formatAmount(sumIncome(received))}</p>
+          <p className="home-card__hint">
+            {received.length === 0 ? 'Ancora nessun incasso quest’anno.' : received.length === 1 ? '1 incasso' : `${received.length} incassi`}
+          </p>
+        </section>
+      </div>
+
+      <details className="shares__card client__info" open>
+        <summary className="summary-card shares__summary">
+          <SectionTitle>Anagrafica e accordo</SectionTitle>
+          <span className="shares__chevron" aria-hidden="true" />
+        </summary>
+        <div className="client__panel">
+          <div className="client__actions">
+          <ClientDataDialog item={item} card={card} />
+          {item.archived ? (
+            <Button
+              variant="link"
+              onClick={async () => {
+                await archive.mutateAsync({ id, archived: false })
+                showSuccess('Cliente ripristinato.')
+              }}
+            >
+              Ripristina
+            </Button>
+          ) : (
+            <Button variant="link-quiet" onClick={() => setArchiving(true)}>
+              Archivia cliente
+            </Button>
+          )}
+          </div>
+          <dl className="client__details">
+            {details.map((d) => (
+              <div key={d.label}>
+                <dt>{d.label}</dt>
+                <dd>{d.value || '–'}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </details>
+
+      <section className="client__section home-card" aria-label="Incassi previsti">
+        <SectionTitle>Incassi previsti</SectionTitle>
         {open.length === 0 && (
           <p className="settings__status">
             {item.archived ? 'Nessun incasso previsto.' : 'Nessun incasso previsto. Aggiungi giorni e tariffa: finiscono nel Budget.'}
@@ -156,12 +228,11 @@ export default function ClientPage() {
                     categories={categories.data!}
                     transactions={moves}
                     linkedIds={linkedIds}
-                    trigger={<Button aria-label={`Incassato: ${label}, lavoro di ${monthLabel(workMonthOf(f))}`}>Incassato</Button>}
+                    trigger={<Button className="client__collect" aria-label={`Incassato: ${label}, lavoro di ${monthLabel(workMonthOf(f))}`}>Incassato</Button>}
                   />
                   <Button variant="link-quiet" aria-label={`Inevaso: ${label}, lavoro di ${monthLabel(workMonthOf(f))}`} onClick={() => setLosing(f)}>
                     Inevaso
                   </Button>
-                  <span className="client__break" />
                   <ForecastDialog
                     {...dialogProps}
                     budgetItemId={id}
@@ -178,17 +249,14 @@ export default function ClientPage() {
             )
           })}
         </ul>
-        {!item.archived && (
-          <ForecastDialog
-            {...dialogProps}
-            budgetItemId={id}
-            card={card}
-            history={history}
-            trigger={<Button variant="secondary" className="client-new">Aggiungi incasso previsto</Button>}
-          />
-        )}
         {lost.length > 0 && (
-          <ul className="client__moves" aria-label="Incassi inevasi">
+          <details className="shares__card">
+            <summary className="summary-card shares__summary">
+              Inevasi
+              <Amount value={totalAmount(lost)} colored={false} />
+              <span className="shares__chevron" aria-hidden="true" />
+            </summary>
+            <ul className="client__moves client__panel" aria-label="Incassi inevasi">
             {lost.map((f) => (
               <AmountRow
                 key={f.id}
@@ -210,26 +278,23 @@ export default function ClientPage() {
                 }
               />
             ))}
-          </ul>
+            </ul>
+          </details>
         )}
       </section>
 
-      <section className="client__section" aria-label="Incassi ricevuti">
+      <section className="client__section home-card client__received" aria-label="Incassi ricevuti">
         <SectionTitle>Incassi ricevuti</SectionTitle>
-        {year === undefined ? (
-          <p className="settings__status">Ancora nessun incasso registrato.</p>
-        ) : (
-          <>
-            <div className="client__years" role="group" aria-label="Anno">
-              {years.map((y) => (
-                <button key={y} type="button" aria-pressed={y === year} onClick={() => setPickedYear(y)}>
-                  <span>{y}</span>
-                  <span className="num">{formatAmount(sumIncome(inYear(y)))}</span>
-                </button>
-              ))}
-            </div>
-            <ul className="client__moves">
-              {inYear(year).map((t) => {
+        {years.length === 0 && <p className="settings__status">Ancora nessun incasso registrato.</p>}
+        {years.map((y) => (
+          <details key={y} className="shares__card">
+            <summary className="summary-card shares__summary">
+              {y}
+              <Amount value={sumIncome(inYear(y))} colored={false} />
+              <span className="shares__chevron" aria-hidden="true" />
+            </summary>
+            <ul className="client__moves client__panel">
+              {inYear(y).map((t) => {
                 const covered = history.find((f) => f.transaction_id === t.id)
                 return (
                   <AmountRow
@@ -260,42 +325,8 @@ export default function ClientPage() {
                 )
               })}
             </ul>
-          </>
-        )}
-      </section>
-
-      <section className="client__section" aria-label="Anagrafica e accordo">
-        <SectionTitle>Anagrafica e accordo</SectionTitle>
-        {details.length === 0 ? (
-          <p className="settings__status">Nessun dato oltre al nome.</p>
-        ) : (
-          <dl className="client__details">
-            {details.map((d) => (
-              <div key={d.label}>
-                <dt>{d.label}</dt>
-                <dd>{d.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        <div className="client__actions">
-          <ClientDataDialog item={item} card={card} />
-          {item.archived ? (
-            <Button
-              variant="link"
-              onClick={async () => {
-                await archive.mutateAsync({ id, archived: false })
-                showSuccess('Cliente ripristinato.')
-              }}
-            >
-              Ripristina
-            </Button>
-          ) : (
-            <Button variant="link-quiet" onClick={() => setArchiving(true)}>
-              Archivia cliente
-            </Button>
-          )}
-        </div>
+          </details>
+        ))}
       </section>
 
       <ConfirmDialog

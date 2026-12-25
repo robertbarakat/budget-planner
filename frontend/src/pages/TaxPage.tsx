@@ -28,12 +28,12 @@ function Value({ amount }: { amount: number | null }) {
   return <span className="tax-page__value">{amount === null ? '—' : <Amount value={amount} colored={false} />}</span>
 }
 
-/** Cifra unica per le due tasse. */
-function Shared({ label, amount }: { label: string; amount: number }) {
+/** Cifra che entra nel calcolo: nella colonna di ogni tassa a cui serve, allineata alle righe sotto. */
+function Shared({ label, amount, taxes = ['substituteTax', 'inps'] }: { label: string; amount: number; taxes?: readonly TaxKey[] }) {
   return (
     <tr>
       <th scope="row">{label}</th>
-      <td colSpan={2}><Value amount={amount} /></td>
+      {TAXES.map((t) => <td key={t.key}>{taxes.includes(t.key) && <Value amount={amount} />}</td>)}
     </tr>
   )
 }
@@ -147,7 +147,7 @@ function Figures({ tax, deadlines, installments, forecast = false }: { tax: Year
         <tbody>
           <Shared label={incomeLabel} amount={summary.collections} />
           <Shared label="Base imponibile" amount={summary.taxableBase} />
-          <Shared label="INPS dedotta dal reddito (saldo anno prima + acconti)" amount={summary.inpsPaid} />
+          <Shared label="INPS dedotta dal reddito (saldo anno prima + acconti)" amount={summary.inpsPaid} taxes={['substituteTax']} />
         </tbody>
         <tbody>
           <tr>

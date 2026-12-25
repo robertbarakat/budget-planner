@@ -39,7 +39,7 @@
 
 .tax-table th {
   text-align: left;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
   font-weight: var(--font-weight-medium);
 }
 
@@ -80,6 +80,14 @@
 
 .tax-table__notes p {
   margin: 0;
+}
+
+.tax-table__notes p + p {
+  margin-top: var(--space-4);
+}
+
+.tax-table__notes .status-badge {
+  margin-left: var(--space-4);
 }
 
 .tax-page__value {
@@ -127,10 +135,6 @@
   text-decoration: none;
 }
 
-/* Cifre comuni alle due tasse: al centro delle due colonne. */
-.tax-table td[colspan='2'] {
-  text-align: center;
-}
 
 /* Telefono: schede al posto della tabella. */
 .tax-page__card,

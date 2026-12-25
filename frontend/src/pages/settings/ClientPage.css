@@ -88,30 +88,6 @@
   gap: var(--space-4);
 }
 
-.client__years {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-}
-
-.client__years button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-height: var(--target-min);
-  padding: var(--space-4) var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.client__years button[aria-pressed='true'] {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
-  color: var(--color-primary-strong);
-  font-weight: var(--font-weight-semibold);
-}
-
 .client__details {
   display: flex;
   flex-direction: column;
@@ -143,40 +119,81 @@
   padding: 0;
 }
 
-/* Sul telefono Modifica ed Elimina vanno a capo insieme; da desktop tutto su una riga. */
-.client__break {
-  flex-basis: 100%;
+/* Freccia di ritorno: disegnata, così è grande e centrata sul testo. */
+.client__back {
+  align-self: flex-start;
+  gap: var(--space-4);
 }
 
-/* Sul telefono: nessuno spazio in più sotto, e Modifica ed Elimina staccati, con un'area da toccare più larga. */
-.client__card .client__actions {
-  row-gap: 0;
-  margin-bottom: calc(-1 * var(--space-4));
+.client__back svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.client__card .client__break ~ .text-link {
-  padding: 0 var(--space-6);
+/* «Incassato» più piccolo; l'area da toccare resta alta come gli altri pulsanti. */
+.client__card .client__actions .client__collect {
+  position: relative;
+  min-height: 2rem;
+  padding: 0 var(--space-5);
+  font-size: var(--font-size-md);
 }
 
-.client__card .client__break + .text-link {
-  margin-left: calc(-1 * var(--space-6));
-  margin-right: var(--space-4);
+.client__collect::after {
+  content: '';
+  position: absolute;
+  inset: calc((2rem - var(--target-min)) / 2) 0;
+}
+
+/* Azione principale in alto: a tutta riga sul telefono, a destra del nome da desktop. */
+.client__head .client-new {
+  width: 100%;
+}
+
+.client__panel {
+  padding: var(--space-4) var(--space-7);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.client__info .client__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.client__boxes {
+  display: grid;
+  gap: var(--space-4);
 }
 
 @media (min-width: 768px) {
-  .client__break {
-    display: none;
+  .client__head .client-new {
+    width: auto;
+    margin-left: auto;
+  }
+}
+
+/* Da desktop come la Home: tutta la larghezza, riquadri affiancati, anagrafica accanto agli incassi previsti. */
+@media (min-width: 1024px) {
+  .settings.client {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-9);
+    max-width: none;
   }
 
-  .client__card .client__actions {
-    margin-bottom: 0;
+  .client > :not(.client__section, .client__info),
+  .client > .client__received {
+    grid-column: 1 / -1;
   }
 
-  .client__card .client__break ~ .text-link {
-    padding: 0;
-  }
-
-  .client__card .client__break + .text-link {
-    margin: 0;
+  .client__boxes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-9);
   }
 }
