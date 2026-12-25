@@ -140,30 +140,6 @@ export default function ClientPage() {
         )}
       </div>
 
-      <div className="client__boxes">
-        <section className="home-card" aria-labelledby="client-due-title">
-          <SectionTitle id="client-due-title">Da incassare</SectionTitle>
-          <p className="home-card__big num">{formatAmount(totalAmount(open))}</p>
-          <p className="home-card__hint">
-            {open.length === 0 ? 'Nessun incasso previsto.' : `${open.length === 1 ? '1 incasso previsto' : `${open.length} incassi previsti`}`}
-          </p>
-        </section>
-        <section className="home-card" aria-labelledby="client-next-title">
-          <SectionTitle id="client-next-title">Prossimo incasso</SectionTitle>
-          <p className="home-card__big num">{open[0] ? formatAmount(forecastAmount(open[0])) : '–'}</p>
-          <p className="home-card__hint">
-            {open[0] ? `A ${monthLabel(collectionMonthOf(open[0]))} · lavoro di ${monthLabel(workMonthOf(open[0]))}` : 'Nessun incasso previsto.'}
-          </p>
-        </section>
-        <section className="home-card" aria-labelledby="client-received-title">
-          <SectionTitle id="client-received-title">Incassato nel {current.year}</SectionTitle>
-          <p className="home-card__big num">{formatAmount(sumIncome(received))}</p>
-          <p className="home-card__hint">
-            {received.length === 0 ? 'Ancora nessun incasso quest’anno.' : received.length === 1 ? '1 incasso' : `${received.length} incassi`}
-          </p>
-        </section>
-      </div>
-
       <details className="shares__card client__info" open>
         <summary className="summary-card shares__summary">
           <SectionTitle>Anagrafica e accordo</SectionTitle>
@@ -198,6 +174,30 @@ export default function ClientPage() {
           </dl>
         </div>
       </details>
+
+      <div className="client__boxes">
+        <section className="home-card" aria-labelledby="client-due-title">
+          <SectionTitle id="client-due-title">Da incassare</SectionTitle>
+          <p className="home-card__big num">{formatAmount(totalAmount(open))}</p>
+          <p className="home-card__hint">
+            {open.length === 0 ? 'Nessun incasso previsto.' : `${open.length === 1 ? '1 incasso previsto' : `${open.length} incassi previsti`}`}
+          </p>
+        </section>
+        <section className="home-card" aria-labelledby="client-next-title">
+          <SectionTitle id="client-next-title">Prossimo incasso</SectionTitle>
+          <p className="home-card__big num">{open[0] ? formatAmount(forecastAmount(open[0])) : '–'}</p>
+          <p className="home-card__hint">
+            {open[0] ? `A ${monthLabel(collectionMonthOf(open[0]))} · lavoro di ${monthLabel(workMonthOf(open[0]))}` : 'Nessun incasso previsto.'}
+          </p>
+        </section>
+        <section className="home-card" aria-labelledby="client-received-title">
+          <SectionTitle id="client-received-title">Incassato nel {current.year}</SectionTitle>
+          <p className="home-card__big num">{formatAmount(sumIncome(received))}</p>
+          <p className="home-card__hint">
+            {received.length === 0 ? 'Ancora nessun incasso quest’anno.' : received.length === 1 ? '1 incasso' : `${received.length} incassi`}
+          </p>
+        </section>
+      </div>
 
       <section className="client__section home-card" aria-label="Incassi previsti">
         <SectionTitle>Incassi previsti</SectionTitle>
@@ -283,7 +283,7 @@ export default function ClientPage() {
         )}
       </section>
 
-      <section className="client__section home-card client__received" aria-label="Incassi ricevuti">
+      <section className="client__section home-card" aria-label="Incassi ricevuti">
         <SectionTitle>Incassi ricevuti</SectionTitle>
         {years.length === 0 && <p className="settings__status">Ancora nessun incasso registrato.</p>}
         {years.map((y) => (

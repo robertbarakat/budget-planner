@@ -89,9 +89,9 @@
 }
 
 .client__details {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-8);
 }
 
 .client__details dt {
@@ -177,7 +177,7 @@
   }
 }
 
-/* Da desktop come la Home: tutta la larghezza, riquadri affiancati, anagrafica accanto agli incassi previsti. */
+/* Da desktop come la Home: tutta la larghezza, riquadri affiancati, incassi previsti e ricevuti affiancati. */
 @media (min-width: 1024px) {
   .settings.client {
     display: grid;
@@ -187,13 +187,24 @@
     max-width: none;
   }
 
-  .client > :not(.client__section, .client__info),
-  .client > .client__received {
+  /* Incassi previsti a sinistra e ricevuti a destra; il resto a tutta riga. */
+  .client > :not(.client__section) {
     grid-column: 1 / -1;
   }
 
   .client__boxes {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-9);
+  }
+}
+
+/* Sul telefono l'email sta su tutta la riga, per non andare a capo a metà. */
+.client__details > div:nth-child(7) {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 768px) {
+  .client__details > div:nth-child(7) {
+    grid-column: auto;
   }
 }
